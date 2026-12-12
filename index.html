@@ -1,0 +1,2194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라이프 게임 (16-Bit Pixel Life)</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#1e1e2f;color:#fff;
+ font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+ padding:12px;
+}
+.game{
+ max-width:1180px;margin:auto;
+ background:#2b2b44;border:4px solid #6b6a94;
+ border-radius:14px;padding:12px;
+}
+.hud{
+ display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+ gap:8px;background:#19192b;padding:10px 14px;border-radius:10px;
+ font-size:13px;font-weight:700;
+}
+.hud span b{color:#fde047}
+.layout{
+ display:grid;grid-template-columns:1.25fr 1fr;
+ gap:12px;margin-top:12px;
+}
+.left-box,.right-box{
+ background:#232338;border-radius:12px;padding:12px;
+ border:2px solid #47466d;
+}
+canvas{
+ width:100%;aspect-ratio:320/220;display:block;
+ border-radius:10px;border:3px solid #0f172a;
+ background:#0f172a;cursor:pointer;
+}
+.controls{
+ display:grid;grid-template-columns:138px 1fr;gap:10px;margin-top:10px;align-items:center;
+}
+.dpad{
+ display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+}
+.dpad button{padding:8px 0;font-size:13px}
+.action-btns{
+ display:grid;grid-template-columns:1fr 1fr;gap:6px;
+}
+button{
+ border:2px solid #1e293b;border-radius:8px;
+ padding:9px 8px;background:#fde047;color:#1e293b;
+ font-weight:800;cursor:pointer;font-size:12px;
+ font-family:inherit;
+}
+button:hover{filter:brightness(1.06)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-blue{background:#38bdf8;color:#0f172a}
+.btn-green{background:#4ade80;color:#0f172a}
+.btn-pink{background:#f472b6;color:#0f172a}
+.btn-amber{background:#fbbf24;color:#0f172a}
+.btn-red{background:#f87171;color:#0f172a}
+.tabs{
+ display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;
+}
+.tabs button.active{background:#38bdf8;border-color:#fff}
+.panel-scroll{
+ max-height:430px;overflow-y:auto;padding-right:4px;
+}
+.card{
+ background:#19192b;border:1px solid #3f3e66;
+ border-radius:10px;padding:10px;margin-bottom:8px;
+ font-size:12px;
+}
+.card h3{margin:0 0 6px;color:#fde047;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.log{
+ margin-top:10px;background:#121221;border-radius:8px;
+ padding:9px 12px;height:86px;overflow-y:auto;
+ font-size:12px;color:#bae6fd;line-height:1.5;
+}
+input,select{
+ padding:6px 8px;border-radius:6px;border:1px solid #475569;
+ background:#0f172a;color:#fff;font-size:12px;
+}
+.modal{
+ position:fixed;inset:0;background:rgba(15,23,42,.92);
+ display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;
+}
+.modal-box{
+ background:#1e293b;border:3px solid #38bdf8;border-radius:14px;
+ padding:18px;max-width:420px;width:100%;
+}
+.pixel-grid{
+ display:grid;grid-template-columns:repeat(16,1fr);
+ gap:1px;background:#334155;border:2px solid #64748b;
+ width:224px;height:224px;margin:8px auto;
+}
+.pixel-cell{width:100%;height:100%;cursor:pointer}
+@media(max-width:860px){
+ .layout{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="modal" id="createModal">
+ <div class="modal-box">
+  <h2 style="margin-top:0;color:#fde047">🎮 라이프 게임 캐릭터 생성</h2>
+  <p style="font-size:12px;color:#cbd5e1">0세 아기부터 시작해 한국 물가 현실 경제·학업·취미·독립까지 경험해 보세요!</p>
+  <div style="margin:8px 0">이름: <input id="inName" value="민준" style="width:120px"></div>
+  <div style="margin:8px 0">성별:
+   <select id="inGender"><option value="boy">남자아이</option><option value="girl">여자아이</option></select>
+   머리색:
+   <select id="inHair"><option value="#1e293b">검정</option><option value="#78350f">갈색</option><option value="#eab308">금발</option></select>
+  </div>
+  <div style="margin:8px 0">옷 색상:
+   <select id="inShirt"><option value="#f472b6">핑크</option><option value="#38bdf8">스카이블루</option><option value="#4ade80">민트그린</option><option value="#facc15">옐로우</option></select>
+  </div>
+  <button class="btn-green" style="width:100%;margin-top:10px;padding:12px" onclick="startLife()">✨ 인생 시작하기 (0세)</button>
+ </div>
+</div>
+
+<div class="game">
+ <div class="hud">
+  <span>📅 <b id="hudDay">1</b>일차 (<b id="hudSeason">🌸 봄</b>)</span>
+  <span>🕒 <b id="hudTime">오전 08:00</b></span>
+  <span>🎂 <b id="hudAge">0</b>세 (키 <b id="hudHeight">55</b>cm)</span>
+  <span>❤️ 체력 <b id="hudHealth">100</b>% <span id="hudSickness" style="color:#ef4444"></span></span>
+  <span>⚖️ <b id="hudWeight">3.5</b>kg</span>
+  <span>💵 <b id="hudMoney">0원 (부모님 부양)</b></span>
+  <span>📍 <b id="hudLoc">집</b></span>
+  <span>🌙 취침: <b id="hudBedtime" style="color:#93c5fd">오후 7:00</b></span>
+ </div>
+
+ <div class="layout">
+  <div class="left-box">
+   <canvas id="worldCanvas"></canvas>
+   <div class="controls">
+    <div class="dpad">
+     <div></div>
+     <button onmousedown="startHoldMove(0,-14)" onmouseup="stopHoldMove()" onmouseleave="stopHoldMove()" ontouchstart="startHoldMove(0,-14)" ontouchend="stopHoldMove()">⬆️</button>
+     <div></div>
+     <button onmousedown="startHoldMove(-14,0)" onmouseup="stopHoldMove()" onmouseleave="stopHoldMove()" ontouchstart="startHoldMove(-14,0)" ontouchend="stopHoldMove()">⬅️</button>
+     <button class="btn-amber" onclick="interactCenter()">⏺️</button>
+     <button onmousedown="startHoldMove(14,0)" onmouseup="stopHoldMove()" onmouseleave="stopHoldMove()" ontouchstart="startHoldMove(14,0)" ontouchend="stopHoldMove()">➡️</button>
+     <div></div>
+     <button onmousedown="startHoldMove(0,14)" onmouseup="stopHoldMove()" onmouseleave="stopHoldMove()" ontouchstart="startHoldMove(0,14)" ontouchend="stopHoldMove()">⬇️</button>
+     <div></div>
+    </div>
+    <div class="action-btns">
+     <button class="btn-blue" onclick="advanceMinutes(60)">⏩ 1시간 경과</button>
+     <button class="btn-green" onclick="sleepAtHome()">🛏️ 집에서 수면</button>
+     <button class="btn-amber" onclick="ageUpOneYear()">🎂 1살 성장</button>
+     <button class="btn-pink" onclick="go('집',160,132)">🏠 집으로</button>
+    </div>
+   </div>
+   <div class="log" id="logBox">🎮 라이프 게임에 오신 것을 환영합니다! 방향키(WASD) 또는 십자 패드로 이동하세요.<br>[안내] 현실 시간 1초마다 게임 속 시간이 10분씩 자동으로 흐릅니다.</div>
+  </div>
+
+  <div class="right-box">
+   <div class="tabs">
+    <button id="tab-place" class="active" onclick="switchTab('place')">📍 장소·활동</button>
+    <button id="tab-inv" onclick="switchTab('inv')">🎒 가방·진열</button>
+    <button id="tab-phone" onclick="switchTab('phone')">📱 스마트폰</button>
+    <button id="tab-formula" onclick="switchTab('formula')">📐 공식·교육</button>
+   </div>
+   <div class="panel-scroll" id="rightContent"></div>
+  </div>
+ </div>
+</div>
+
+<script>
+const canvas = document.getElementById('worldCanvas');
+const ctx = canvas.getContext('2d');
+
+function setupHiDPICanvas(){
+ const dpr = Math.max(2, window.devicePixelRatio || 2);
+ canvas.width = 320 * dpr;
+ canvas.height = 220 * dpr;
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ ctx.imageSmoothingEnabled = false;
+}
+setupHiDPICanvas();
+window.addEventListener('resize', setupHiDPICanvas);
+
+const SEASONS = ['🌸 봄', '☀️ 여름', '🍁 가을', '❄️ 겨울'];
+
+const MART_ITEMS = [
+ {id:'kimbap', name:'🍙 참치마요 삼각김밥', price:1300, energy:260, heal:6},
+ {id:'ramen', name:'🍜 매콤 컵라면', price:1500, energy:380, heal:5},
+ {id:'milk', name:'🍌 단지 바나나우유', price:1700, energy:190, heal:8},
+ {id:'chicken', name:'🍗 훈제 닭가슴살', price:3900, energy:220, heal:14},
+ {id:'salad', name:'🥗 리코타 샐러드', price:4900, energy:180, heal:16},
+ {id:'bento', name:'🍱 한솥 고기도시락', price:5500, energy:650, heal:15}
+];
+
+const CAFE_ITEMS = [
+ {id:'sandwich', name:'🥪 에그햄 샌드위치', price:4500, energy:450, heal:12},
+ {id:'mammoth', name:'🥖 완두앙금 맘모스빵', price:6000, energy:700, heal:15},
+ {id:'coffee', name:'☕ 아이스 아메리카노', price:3000, energy:50, heal:8},
+ {id:'frap', name:'🥤 자바칩 프라푸치노', price:5500, energy:350, heal:10},
+ {id:'burger', name:'🍔 더블치즈 수제버거', price:8500, energy:850, heal:20}
+];
+
+const PHARMACY_ITEMS = [
+ {id:'cold_med', name:'💊 종합감기약', price:3500, type:'medicine'},
+ {id:'fever_med', name:'💊 해열진통제', price:3000, type:'medicine'},
+ {id:'vitamin', name:'💊 종합 비타민', price:15000, type:'medicine'},
+ {id:'digestion', name:'💊 소화제', price:2500, type:'medicine'}
+];
+
+const HOBBY_ITEMS = [
+ {id:'tool_set', type:'tool', name:'🧰 프라모델 도색·공구 올인원 세트', price:120000, heal:15},
+ {id:'art_set', type:'tool', name:'🎨 수채화·파스텔 미술용품', price:15000, heal:12},
+ {id:'origami_pack', type:'tool', name:'🦢 양면 색종이 100매 세트', price:4500, heal:10},
+ {id:'grid_paper', type:'tool', name:'📐 16×16 모눈종이 스케치북', price:3500, heal:10},
+ {id:'gunpla_box_sd', type:'kit', gradeFilter:'SD', name:'📦 건프라 박스 [SD]', price:12000, heal:10},
+ {id:'gunpla_box_hg', type:'kit', gradeFilter:'HG', name:'📦 건프라 박스 [HG]', price:24000, heal:12},
+ {id:'gunpla_box_rg', type:'kit', gradeFilter:'RG', name:'📦 건프라 박스 [RG]', price:42000, heal:15},
+ {id:'gunpla_box_mg', type:'kit', gradeFilter:'MG', name:'📦 건프라 박스 [MG]', price:68000, heal:18},
+ {id:'gunpla_box_pg', type:'kit', gradeFilter:'PG', name:'📦 건프라 박스 [PG]', price:260000, heal:25}
+];
+
+const HOME_ITEMS = [
+ {id:'workshop', name:'🛠️ 가정용 프라모델 공방 작업대', price:120000, heal:10},
+ {id:'tv', name:'📺 65인치 OLED 스마트 TV', price:1450000, heal:8},
+ {id:'lamp', name:'🛋️ 아늑한 스탠드 무드등', price:85000, heal:5},
+ {id:'plant', name:'🪴 공기정화 몬스테라 화분', price:45000, heal:6},
+ {id:'bookshelf', name:'📚 원목 대형 책장', price:190000, heal:5}
+];
+
+const HOUSES = [
+ {id:'studio', name:'🏢 원룸 전세 (역세권)', price:80000000, rent:450000},
+ {id:'apt', name:'🏙️ 24평 신축 아파트 매매', price:450000000, rent:0},
+ {id:'villa', name:'🏡 마당 있는 단독주택', price:620000000, rent:0}
+];
+
+const DELIVERY_MENU = [
+ {id:'del_chicken', name:'🍗 후라이드·양념 반반치킨', price:21000, energy:780, heal:16},
+ {id:'del_pizza', name:'🍕 콤비네이션 라지 피자', price:24000, energy:860, heal:17},
+ {id:'del_sushi', name:'🍣 모둠초밥 14피스', price:22000, energy:520, heal:20},
+ {id:'del_tteok', name:'🍢 매콤 로제떡볶이 세트', price:14500, energy:610, heal:13}
+];
+
+function formatKoreanPrice(won){
+ const eok = Math.floor(won / 100000000);
+ const man = Math.floor((won % 100000000) / 10000);
+ if(eok > 0 && man > 0) return `${eok}억 ${man.toLocaleString()}만원`;
+ if(eok > 0) return `${eok}억원`;
+ if(man > 0) return `${man.toLocaleString()}만원`;
+ return `${won.toLocaleString()}원`;
+}
+
+const BASE_MOBILE_SUITS = [
+ {baseName:'RX-78-2 퍼스트 건담', main:'#f8fafc', sub:'#2563eb', accent:'#ef4444', type:'gundam'},
+ {baseName:'RX-93 뉴건담', main:'#f8fafc', sub:'#1e293b', accent:'#facc15', type:'gundam'},
+ {baseName:'RX-93-ν2 하이뉴 건담', main:'#f8fafc', sub:'#3b82f6', accent:'#94a3b8', type:'gundam'},
+ {baseName:'RX-0 유니콘 건담', main:'#ffffff', sub:'#f43f5e', accent:'#fde047', type:'unicorn'},
+ {baseName:'RX-0 유니콘 2호기 밴시', main:'#1e293b', sub:'#f59e0b', accent:'#fde047', type:'banshee'},
+ {baseName:'RX-0[N] 2호기 밴시 노른', main:'#0f172a', sub:'#fbbf24', accent:'#fef08a', type:'banshee_norn'},
+ {baseName:'RX-0 유니콘 3호기 페넥스', main:'#facc15', sub:'#38bdf8', accent:'#fef08a', type:'phenex'},
+ {baseName:'RX-0 유니콘 퍼펙티빌리티', main:'#f8fafc', sub:'#0ea5e9', accent:'#7dd3fc', type:'perfectibility'},
+ {baseName:'RB-79 볼 (Ver.Ka)', main:'#cbd5e1', sub:'#f97316', accent:'#334155', type:'ball'},
+ {baseName:'MS-06S 샤아 전용 자쿠 II', main:'#f87171', sub:'#be123c', accent:'#fde047', type:'zaku'},
+ {baseName:'MS-06F 양산형 자쿠 II', main:'#4ade80', sub:'#15803d', accent:'#facc15', type:'zaku'}
+];
+
+const GUNPLA_GRADES = ['SD', 'HG', 'RG', 'MG', 'PG'];
+const GUNPLA_POOL = BASE_MOBILE_SUITS.flatMap(ms =>
+ GUNPLA_GRADES.map(grade => ({
+  ...ms,
+  grade,
+  name: `${ms.baseName} (${grade})`
+ }))
+);
+
+const NEWS_HEADLINES = [
+ '📈 [경제뉴스] 국내 반도체·로봇 산업 호조로 코스피 지수 상승세 지속',
+ '🌤️ [기상특보] 오늘 전국 대체로 맑음, 호수공원 산책 및 야외활동 최적',
+ '🏫 [교육소식] 초·중·고 창의융합 코딩·과학 탐구 교육과정 전면 확대',
+ '🤖 [취미트렌드] 건프라 SD~PG 전 등급 시리즈 및 DIY 공방 열풍!',
+ '🩺 [건강칼럼] 규칙적인 유산소 수영·헬스와 균형 잡힌 열량 섭취가 핵심'
+];
+
+let rightTab = 'place';
+let holdTimer = null;
+let particles = [];
+let newsIdx = 0;
+
+let game = {
+ name: '민준',
+ gender: 'boy',
+ hairColor: '#1e293b',
+ shirtColor: '#f472b6',
+ day: 1,
+ seasonIdx: 0,
+ minutes: 480, // 8:00 AM
+ age: 0,
+ height: 55,
+ weight: 3.5,
+ health: 100,
+ hasCold: false,
+ money: 0,
+ houseId: 'parents',
+ location: '집',
+ charX: 160,
+ charY: 132,
+ dir: 'down',
+ walkFrame: 0,
+ inventory: [],
+ heldItem: null,
+ homeDecor: [],
+ tvOn: false,
+ gunplaMode: false,
+ gunplaZoom: 1.0,
+ activeKit: null,
+ finishedKits: [],
+ nipperPos: {x: 160, y: 110},
+ origamiMode: false,
+ origamiColor: '#f472b6',
+ origamiFolds: {top:false, bottom:false, left:false, right:false, diag:false},
+ origamiGimmick: null,
+ origamiHand: {x:160, y:115, pressing:0},
+ pixelMode: false,
+ pixelColor: '#ef4444',
+ pixelGrid: Array(256).fill('#ffffff'),
+ savedPixelArts: [],
+ traveling: false,
+ travelFrame: 0,
+ stocks: {semi: 72000, bio: 48000, game: 35000, auto: 145000, battery: 96000},
+ myStocks: {semi: 0, bio: 0, game: 0, auto: 0, battery: 0},
+ studyExp: 0,
+ univSchedule: ['월·수 10:00 알고리즘 기초', '화·목 14:00 데이터 시각화'],
+ calcMass: 60,
+ calcForce: 120,
+ calcDist: 500
+};
+
+function log(msg){
+ const box = document.getElementById('logBox');
+ if(!box) return;
+ box.innerHTML = `${msg}<br>` + box.innerHTML;
+}
+
+function spawnPixelParticles(x, y, color, count=10){
+ for(let i=0;i<count;i++){
+  particles.push({
+   x, y,
+   vx:(Math.random()-0.5)*3.2,
+   vy:(Math.random()-0.8)*3.2,
+   color,
+   life:28
+  });
+ }
+}
+
+function startLife(){
+ game.name = document.getElementById('inName').value.trim() || '민준';
+ game.gender = document.getElementById('inGender').value;
+ game.hairColor = document.getElementById('inHair').value;
+ game.shirtColor = document.getElementById('inShirt').value;
+ document.getElementById('createModal').style.display = 'none';
+ log(`👶 ${game.name}의 인생이 0세 아기로 시작되었습니다! (10세 미만은 부모님 보호 아래 생활합니다)`);
+ updateUI();
+ renderRightPanel();
+}
+
+function formatTime(mins){
+ const h = Math.floor(mins / 60) % 24;
+ const m = mins % 60;
+ const ampm = h < 12 ? '오전' : '오후';
+ const h12 = h % 12 === 0 ? 12 : h % 12;
+ return `${ampm} ${String(h12).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+
+function getBedtime(){
+ let recommendedBedtime;
+ if(game.age <= 2) recommendedBedtime = 19;
+ else if(game.age <= 5) recommendedBedtime = 21;
+ else if(game.age <= 12) recommendedBedtime = 22;
+ else if(game.age <= 18) recommendedBedtime = 23;
+ else recommendedBedtime = 24;
+ 
+ const ampm = recommendedBedtime < 24 ? '오후' : '오전';
+ const hr = recommendedBedtime > 12 && recommendedBedtime < 24 ? recommendedBedtime - 12 : (recommendedBedtime === 24 ? 12 : recommendedBedtime);
+ return `${ampm} ${hr}:00`;
+}
+
+function updateUI(){
+ document.getElementById('hudDay').textContent = game.day;
+ document.getElementById('hudSeason').textContent = SEASONS[game.seasonIdx];
+ document.getElementById('hudTime').textContent = formatTime(game.minutes);
+ document.getElementById('hudAge').textContent = game.age;
+ document.getElementById('hudHeight').textContent = Math.round(game.height);
+ 
+ document.getElementById('hudHealth').textContent = Math.round(game.health);
+ document.getElementById('hudSickness').textContent = game.hasCold ? '(😷 감기)' : '';
+ 
+ document.getElementById('hudWeight').textContent = game.weight.toFixed(1);
+ document.getElementById('hudLoc').textContent = game.location;
+ 
+ const moneyEl = document.getElementById('hudMoney');
+ if(game.age < 10){
+  moneyEl.textContent = '0원 (부모님 부양)';
+ } else {
+  moneyEl.textContent = game.money >= 100000000
+   ? `${formatKoreanPrice(game.money)} (${game.money.toLocaleString()}원)`
+   : game.money.toLocaleString() + '원';
+ }
+
+ document.getElementById('hudBedtime').textContent = getBedtime();
+}
+
+function payMoney(amount, itemName){
+ if(game.age < 10){
+  log(`👨‍👩‍👧 부모님이 [${itemName}] 비용(${amount.toLocaleString()}원)을 대신 결제해 주셨습니다!`);
+  return true;
+ }
+ if(game.money < amount){
+  log(`💸 잔액이 부족합니다! (필요 금액: ${amount.toLocaleString()}원)`);
+  return false;
+ }
+ game.money -= amount;
+ log(`💳 [${itemName}] ${amount.toLocaleString()}원 결제 완료!`);
+ return true;
+}
+
+function advanceMinutes(mins){
+ let oldDay = Math.floor(game.minutes / 1440);
+ game.minutes += mins;
+ let newDay = Math.floor(game.minutes / 1440);
+ 
+ if(newDay > oldDay){
+  game.day++;
+  if(game.day % 15 === 0) game.seasonIdx = (game.seasonIdx + 1) % 4;
+  newsIdx = (newsIdx + 1) % NEWS_HEADLINES.length;
+  game.stocks.semi = Math.max(20000, Math.round(game.stocks.semi * (0.94 + Math.random()*0.13)));
+  game.stocks.bio = Math.max(15000, Math.round(game.stocks.bio * (0.93 + Math.random()*0.15)));
+  game.stocks.game = Math.max(10000, Math.round(game.stocks.game * (0.92 + Math.random()*0.17)));
+  game.stocks.auto = Math.max(50000, Math.round(game.stocks.auto * (0.94 + Math.random()*0.13)));
+  game.stocks.battery = Math.max(30000, Math.round(game.stocks.battery * (0.92 + Math.random()*0.16)));
+  
+  if(Math.random() < 0.20 && !game.hasCold) {
+   game.hasCold = true;
+   log('😷 콜록콜록! 감기에 걸렸습니다. 약국에 방문해 의사 진찰을 받거나 약을 먹으세요.');
+  }
+ }
+ 
+ game.minutes %= 1440;
+ const h = Math.floor(game.minutes / 60);
+ const m = game.minutes % 60;
+ 
+ // 학교 자동 등교 (8세~18세, 오전 8시 정각)
+ if(game.age >= 8 && game.age <= 18 && h === 8 && m < mins){
+  if(game.age <= 12) go('초등학교', 160, 175);
+  else if(game.age <= 15) go('중학교', 160, 175);
+  else go('고등학교', 160, 175);
+  log('🎒 오전 8시! 학교로 자동 등교했습니다.');
+ }
+ 
+ // 학원 귀가
+ if(game.location === '학원' && h >= 22){
+  log('🕙 밤 10시가 되어 학원 운영이 종료되었습니다! 안전하게 집으로 귀가합니다.');
+  go('집', 160, 132);
+ }
+
+ // 수면 시간 알림
+ let recommendedBedtime;
+ if(game.age <= 2) recommendedBedtime = 19;
+ else if(game.age <= 5) recommendedBedtime = 21;
+ else if(game.age <= 12) recommendedBedtime = 22;
+ else if(game.age <= 18) recommendedBedtime = 23;
+ else recommendedBedtime = 24;
+
+ if (h === recommendedBedtime && m < mins) {
+  log(`🌙 권장 수면 시간입니다! 내일 일정을 위해 잠자리에 드세요.`);
+ }
+
+ updateUI();
+ renderRightPanel();
+}
+
+// 1초마다 10분씩 흐름
+setInterval(() => {
+ advanceMinutes(10);
+}, 1000);
+
+function sleepAtHome(){
+ if(game.location !== '집'){
+  log('🛏️ 수면은 우리 집 침대에서만 할 수 있습니다! 먼저 집으로 이동하세요.');
+  return;
+ }
+ game.day++;
+ game.minutes = 450; // 아침 7시 30분 기상
+ if(game.day % 15 === 0) game.seasonIdx = (game.seasonIdx + 1) % 4;
+ game.health = Math.min(100, game.health + 35);
+ newsIdx = (newsIdx + 1) % NEWS_HEADLINES.length;
+ spawnPixelParticles(85, 115, '#fde047', 14);
+ log(`🌙 푹 자고 일어났습니다! (${game.day}일차 아침 07:30, 체력 +35%)`);
+ updateUI();
+ renderRightPanel();
+}
+
+function ageUpOneYear(){
+ game.age++;
+ game.day += 30;
+ game.seasonIdx = (game.seasonIdx + 1) % 4;
+ if(game.age <= 18){
+  game.height = Math.min(180, game.height + (game.age < 6 ? 11 : 6.2));
+  game.weight = +(game.weight + (game.age < 6 ? 2.6 : 3.4)).toFixed(1);
+ }
+ spawnPixelParticles(game.charX, game.charY - 12, '#fde047', 22);
+ if(game.age === 8) log('🎒 8세가 되어 초등학교에 입학했습니다!');
+ else if(game.age === 10){
+  game.money += 150000;
+  log('🎉 10세가 되어 혼자 외출하고 용돈을 관리할 수 있습니다! (초기 용돈 150,000원 지급)');
+ } else if(game.age === 13) log('🏫 13세가 되어 중학교에 입학했습니다!');
+ else if(game.age === 16) log('🎓 16세가 되어 고등학교에 입학했습니다!');
+ else if(game.age === 20){
+  game.money += 50000000;
+  log('🎊 20세 성인이 되었습니다! 부모님 독립 지원 시드머니 5,000만 원이 지급되었습니다!');
+ } else {
+  log(`🎂 생일 축하합니다! ${game.age}세가 되었습니다! (현재 키: ${Math.round(game.height)}cm)`);
+ }
+ go('집', 160, 132);
+}
+
+function go(loc, x=160, y=130){
+ game.location = loc;
+ game.charX = x;
+ game.charY = y;
+ game.gunplaMode = false;
+ game.gunplaZoom = 1.0;
+ game.origamiMode = false;
+ game.pixelMode = false;
+ updateUI();
+ renderRightPanel();
+}
+
+function isBlockedPos(nx, ny){
+ if(nx < 16 || nx > 304 || ny < 20 || ny > 206) return true;
+ if(game.location === '수영장'){
+  const inEntry = (nx >= 132 && nx <= 188 && ny >= 185);
+  const inPool = (nx >= 28 && nx <= 292 && ny >= 72 && ny <= 190);
+  if(!inEntry && !inPool) return true;
+ }
+ return false;
+}
+
+function checkZonePortal(){
+ const x = game.charX, y = game.charY, loc = game.location;
+ if(loc === '집'){
+  if(y >= 198 && x >= 134 && x <= 186) go('거리', 160, 174);
+ } else if(loc === '거리'){
+  if(y >= 198 && x >= 130 && x <= 190) go('집', 160, 182);
+  else if(y <= 44 && x >= 108 && x <= 212) go('학교·학원거리', 160, 184);
+  else if(x <= 22 && y >= 85 && y <= 145) go('호수공원', 284, 112);
+  else if(x >= 298 && y >= 85 && y <= 145) go('라이프 마트', 36, 130);
+  else if(x <= 110 && y <= 72) go('베이커리 카페', 160, 176);
+  else if(x >= 210 && y <= 72) go('라이프 약국', 160, 176);
+  else if(x <= 95 && y >= 158 && y <= 195) go('국제공항', 160, 176);
+  else if(x >= 225 && y >= 158 && y <= 195) go('크루즈 항구', 160, 176);
+ } else if(loc === '학교·학원거리'){
+  if(y >= 198 && x >= 130 && x <= 190) go('거리', 160, 56);
+  else if(x <= 88 && y <= 84) go('초등학교', 160, 175);
+  else if(x >= 122 && x <= 198 && y <= 84) go('중학교', 160, 175);
+  else if(x >= 232 && y <= 84) go('대학교', 160, 175);
+  else if(x <= 58 && y >= 134 && y <= 188) go('고등학교', 160, 175);
+  else if(x >= 62 && x <= 116 && y >= 134 && y <= 188) go('취미상점', 160, 178);
+  else if(x >= 200 && x <= 250 && y >= 134 && y <= 188) go('학원', 160, 175);
+  else if(x >= 256 && y >= 134 && y <= 188) go('수영장', 160, 192);
+ } else if(loc === '호수공원'){
+  if(x >= 298 && y >= 92 && y <= 132) go('거리', 36, 112);
+ } else if(loc === '라이프 마트'){
+  if(x <= 35 && y >= 85 && y <= 165) go('거리', 284, 112);
+ } else if(['초등학교','중학교','고등학교','대학교','학원','취미상점','수영장'].includes(loc)){
+  if(y >= 198 && x >= 130 && x <= 190) go('학교·학원거리', 160, 115);
+ } else if(loc === '국제공항' || loc === '크루즈 항구' || loc === '베이커리 카페' || loc === '라이프 약국'){
+  if(y >= 198 && x >= 130 && x <= 190) go('거리', 160, 145);
+ }
+}
+
+function moveChar(dx, dy){
+ if(game.gunplaMode || game.origamiMode) return;
+ if(Math.abs(dx) >= Math.abs(dy)) game.dir = dx < 0 ? 'left' : 'right';
+ else game.dir = dy < 0 ? 'up' : 'down';
+ const nx = game.charX + dx;
+ const ny = game.charY + dy;
+ if(!isBlockedPos(nx, ny)){
+  game.charX = nx;
+  game.charY = ny;
+  game.walkFrame++;
+  checkZonePortal();
+ }
+}
+
+function startHoldMove(dx, dy){
+ stopHoldMove();
+ moveChar(dx, dy);
+ holdTimer = setInterval(() => moveChar(dx, dy), 95);
+}
+function stopHoldMove(){
+ if(holdTimer){ clearInterval(holdTimer); holdTimer = null; }
+}
+
+function interactCenter(){
+ const loc = game.location;
+ if(loc === '취미상점'){
+  if(game.charX >= 175) openGunplaStudio();
+  else if(game.heldItem && game.heldItem.isHobby) checkoutHobbyItem();
+  else log('🎨 매대 상품을 클릭해 손에 든 뒤 💳 계산대를 클릭하거나 오른쪽 🛠️ 공방 작업대로 가보세요!');
+ } else if(loc === '라이프 마트'){
+  if(game.heldItem && !game.heldItem.isHobby) checkoutMartItem();
+  else log('🛒 매대 상품을 클릭해 손에 든 뒤 오른쪽 💳 계산대를 클릭해 결제하세요!');
+ } else if(loc === '베이커리 카페'){
+  if(game.heldItem && !game.heldItem.isHobby) checkoutCafeItem();
+  else log('☕ 매대 상품을 손에 들고 결제하세요!');
+ } else if(loc === '라이프 약국'){
+  if(game.heldItem && !game.heldItem.isHobby) checkoutPharmacyItem();
+  else log('🏥 처방약이나 비타민을 골라주세요.');
+ } else if(loc === '집'){
+  if(game.homeDecor.includes('workshop') && game.charX < 110) openGunplaStudio();
+  else if(game.homeDecor.includes('tv')) toggleTV();
+  else log('🏠 아늑한 우리 집입니다. 취미상점에서 공방 작업대나 TV를 구매해 배치할 수 있어요!');
+ } else {
+  log(`📍 현재 [${loc}]에 있습니다. 우측 패널에서 활동을 선택해 보세요!`);
+ }
+}
+
+document.addEventListener('keydown', e => {
+ if(document.getElementById('createModal').style.display !== 'none') return;
+ if(['INPUT','SELECT'].includes(document.activeElement.tagName)) return;
+ const k = e.key.toLowerCase();
+ if(k === 'arrowup' || k === 'w'){ e.preventDefault(); moveChar(0, -12); }
+ else if(k === 'arrowdown' || k === 's'){ e.preventDefault(); moveChar(0, 12); }
+ else if(k === 'arrowleft' || k === 'a'){ e.preventDefault(); moveChar(-12, 0); }
+ else if(k === 'arrowright' || k === 'd'){ e.preventDefault(); moveChar(12, 0); }
+ else if(k === ' ' || k === 'enter'){ e.preventDefault(); interactCenter(); }
+});
+
+function getCanvasCoords(e){
+ const rect = canvas.getBoundingClientRect();
+ const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+ const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+ return {
+  x: (clientX - rect.left) * (320 / rect.width),
+  y: (clientY - rect.top) * (220 / rect.height)
+ };
+}
+
+canvas.addEventListener('mousemove', e => {
+ if(game.gunplaMode){
+  game.nipperPos = getCanvasCoords(e);
+ }
+});
+
+canvas.addEventListener('click', e => {
+ const pt = getCanvasCoords(e);
+ if(game.gunplaMode){
+  handleGunplaCanvasClick(pt.x, pt.y);
+  return;
+ }
+ if(game.origamiMode){
+  if(pt.y < 85) foldOrigami('top');
+  else if(pt.y > 145) foldOrigami('bottom');
+  else if(pt.x < 130) foldOrigami('left');
+  else if(pt.x > 190) foldOrigami('right');
+  else foldOrigami('diag');
+  return;
+ }
+ if(game.location === '라이프 마트'){
+  if(pt.x >= 225 && pt.x <= 305 && pt.y >= 85 && pt.y <= 165){
+   checkoutMartItem(); return;
+  }
+  if(pt.x >= 35 && pt.x <= 195 && pt.y >= 62 && pt.y <= 162){
+   const col = Math.min(2, Math.max(0, Math.floor((pt.x - 35) / 54)));
+   const row = pt.y < 112 ? 0 : 1;
+   pickMartItem(row * 3 + col); return;
+  }
+ }
+ if(game.location === '취미상점'){
+  if(pt.x >= 188 && pt.x <= 242 && pt.y >= 88 && pt.y <= 162){
+   checkoutHobbyItem(); return;
+  }
+  if(pt.x >= 246 && pt.x <= 308 && pt.y >= 82 && pt.y <= 168){
+   openGunplaStudio(); return;
+  }
+  if(pt.x >= 22 && pt.x <= 182 && pt.y >= 54 && pt.y <= 174){
+   const col = Math.min(2, Math.max(0, Math.floor((pt.x - 22) / 53)));
+   const row = Math.min(2, Math.max(0, Math.floor((pt.y - 54) / 40)));
+   pickHobbyItem(row * 3 + col); return;
+  }
+ }
+ if(game.location === '베이커리 카페'){
+  if(pt.x >= 220){ checkoutCafeItem(); return; }
+  if(pt.x >= 30 && pt.x <= 150 && pt.y >= 85 && pt.y <= 135){
+   let idx = -1;
+   if(pt.x < 60) idx = 0;
+   else if(pt.x < 90) idx = 1;
+   else if(pt.x < 110) idx = 2;
+   else if(pt.x < 130) idx = 3;
+   else idx = 4;
+   if(idx !== -1) pickCafeItem(idx);
+   return;
+  }
+ }
+ if(game.location === '라이프 약국' && pt.x >= 220){ checkoutPharmacyItem(); return; }
+ if(game.location === '집' && game.homeDecor.includes('workshop') && pt.x <= 95 && pt.y >= 85 && pt.y <= 155){
+  openGunplaStudio();
+ }
+});
+
+function pickMartItem(idx){
+ const item = MART_ITEMS[idx];
+ if(!item) return;
+ game.heldItem = {...item, isHobby:false};
+ log(`✋ 매대에서 [${item.name}] (${item.price.toLocaleString()}원)을(를) 손에 들었습니다! 계산대를 클릭해 결제하세요.`);
+}
+
+function checkoutMartItem(){
+ if(!game.heldItem || game.heldItem.isHobby){ log('🛒 먼저 매대에서 상품을 클릭해 손에 들어주세요!'); return; }
+ const item = game.heldItem;
+ if(!payMoney(item.price, item.name)) return;
+ game.inventory.push(item);
+ game.heldItem = null;
+ spawnPixelParticles(265, 120, '#fde047', 12);
+ log(`🧾 계산원: "결제 감사합니다! [${item.name}]이(가) 가방에 들어갔습니다."`);
+ updateUI(); renderRightPanel();
+}
+
+function pickCafeItem(idx){
+ const item = CAFE_ITEMS[idx];
+ if(!item) return;
+ game.heldItem = {...item, isHobby:false};
+ log(`✋ 매대에서 [${item.name}]을(를) 손에 들었습니다.`);
+}
+
+function checkoutCafeItem(){
+ if(!game.heldItem || game.heldItem.isHobby) return;
+ const item = game.heldItem;
+ if(!payMoney(item.price, item.name)) return;
+ game.inventory.push(item);
+ game.heldItem = null;
+ spawnPixelParticles(265, 120, '#fde047', 12);
+ log(`☕ 바리스타: "결제 완료되었습니다! [${item.name}] 가방에 담아드렸습니다."`);
+ updateUI(); renderRightPanel();
+}
+
+function pickPharmacyItem(idx){
+ const item = PHARMACY_ITEMS[idx];
+ if(!item) return;
+ game.heldItem = {...item, isHobby:false};
+ log(`✋ 매대에서 [${item.name}]을(를) 집었습니다.`);
+}
+
+function checkoutPharmacyItem(){
+ if(!game.heldItem || game.heldItem.isHobby) return;
+ const item = game.heldItem;
+ if(!payMoney(item.price, item.name)) return;
+ game.inventory.push(item);
+ game.heldItem = null;
+ spawnPixelParticles(265, 120, '#4ade80', 12);
+ log(`🏥 약사: "감사합니다. [${item.name}] 가방에 담아드렸습니다."`);
+ updateUI(); renderRightPanel();
+}
+
+function startTravelAnimation() {
+  game.traveling = true;
+  game.travelFrame = 0;
+  setTimeout(() => {
+    game.traveling = false;
+    game.health = 100;
+    advanceMinutes(180);
+    log('🌍 해외 여행을 다녀와 몸과 마음이 상쾌해졌습니다!');
+    updateUI();
+    renderRightPanel();
+  }, 3000);
+}
+
+function visitDoctor(){
+ if(payMoney(5000, '의사 진찰비')){
+  if(game.hasCold){
+   game.hasCold = false;
+   log('👨‍⚕️ 의사 선생님: "주사 맞고 약 처방해 드릴게요. 감기 완치입니다!"');
+  } else {
+   log('👨‍⚕️ 의사 선생님: "아주 건강하시네요! 특별한 이상 없습니다."');
+  }
+  updateUI();
+ }
+}
+
+function pickHobbyItem(idx){
+ const item = HOBBY_ITEMS[idx];
+ if(!item) return;
+ game.heldItem = {...item, isHobby:true, hobbyIdx:idx};
+ log(`✋ 매대에서 [${item.name}] (${item.price.toLocaleString()}원)을(를) 손에 들었습니다! 계산대를 클릭해 결제하세요.`);
+}
+
+function checkoutHobbyItem(){
+ if(!game.heldItem || !game.heldItem.isHobby){
+  log('🎨 먼저 취미상점 진열대에서 상품을 클릭해 손에 들어주세요!');
+  return;
+ }
+ const idx = game.heldItem.hobbyIdx;
+ game.heldItem = null;
+ spawnPixelParticles(215, 120, '#fde047', 12);
+ buyHobbyItem(idx);
+}
+
+function buyHobbyItem(idx){
+ const item = HOBBY_ITEMS[idx];
+ if(!item) return;
+ if(!payMoney(item.price, item.name)) return;
+ if(item.type === 'kit'){
+  const candidates = GUNPLA_POOL.filter(g => !item.gradeFilter || g.grade === item.gradeFilter);
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  game.activeKit = {
+   ...chosen,
+   gates: [
+    {id:0, label:'머리 게이트', x:72, y:74, cut:false},
+    {id:1, label:'몸통 게이트', x:128, y:74, cut:false},
+    {id:2, label:'팔 게이트', x:72, y:134, cut:false},
+    {id:3, label:'다리 게이트', x:128, y:134, cut:false}
+   ],
+   assembled: 0
+  };
+  log(`🎁 건프라 박스 개봉! [${chosen.name}] 키트를 획득했습니다! 공방 작업대에서 조립하세요!`);
+ } else {
+  game.inventory.push(item);
+ }
+ updateUI();
+ renderRightPanel();
+}
+
+function buyHomeItem(idx){
+ const item = HOME_ITEMS[idx];
+ if(!item) return;
+ if(game.homeDecor.includes(item.id)){
+  log(`ℹ️ 이미 [${item.name}]이(가) 우리 집에 설치되어 있습니다.`);
+  return;
+ }
+ if(!payMoney(item.price, item.name)) return;
+ game.homeDecor.push(item.id);
+ if(item.id === 'tv') game.tvOn = true;
+ spawnPixelParticles(160, 100, '#38bdf8', 16);
+ log(`🏠 [${item.name}] 구매 완료! 우리 집에 멋지게 배치되었습니다.`);
+ updateUI();
+ renderRightPanel();
+}
+
+function toggleTV(){
+ if(!game.homeDecor.includes('tv')){
+  log('📺 먼저 취미상점에서 스마트 TV를 구매해 설치하세요!');
+  return;
+ }
+ game.tvOn = !game.tvOn;
+ if(game.tvOn){
+  newsIdx = (newsIdx + 1) % NEWS_HEADLINES.length;
+  log(`📺 TV를 켰습니다: ${NEWS_HEADLINES[newsIdx]}`);
+ } else {
+  log('📺 TV 전원을 껐습니다.');
+ }
+ renderRightPanel();
+}
+
+function openGunplaStudio(){
+ if(!game.activeKit){
+  log('📦 조립할 건프라 키트가 없습니다! 먼저 건프라 박스를 구매해 주세요.');
+  return;
+ }
+ game.gunplaMode = true;
+ game.origamiMode = false;
+ game.pixelMode = false;
+ log(`🛠️ 1인칭 공방 작업대 입장! 마우스로 니퍼를 움직여 노란 게이트(4곳)를 직접 클릭해 자른 뒤 조립하세요!`);
+ renderRightPanel();
+}
+
+function closeGunplaStudio(){
+ game.gunplaMode = false;
+ renderRightPanel();
+}
+
+function handleGunplaCanvasClick(mx, my){
+ const kit = game.activeKit;
+ if(!kit) return;
+ const hasNipper = game.inventory.some(i => i.id === 'tool_set');
+ 
+ // Zoom 적용 시 마우스 클릭 좌표 보정 필요 (중심 기준 scale이므로)
+ const dzx = (mx - 160) / game.gunplaZoom + 160;
+ const dzy = (my - 110) / game.gunplaZoom + 110;
+
+ // 게이트 직접 컷팅 판정
+ for(const g of kit.gates){
+  if(!g.cut && Math.hypot(dzx - g.x, dzy - g.y) <= 22){
+   if(!hasNipper){
+    log('✂️ 프라모델 공구 올인원 세트가 없습니다! 취미상점에서 먼저 구매해 주세요!');
+    return;
+   }
+   g.cut = true;
+   spawnPixelParticles(mx, my, '#fde047', 10);
+   log(`✂️ 니퍼로 [${g.label}] 컷팅 완료! (${kit.gates.filter(x=>x.cut).length}/4)`);
+   renderRightPanel();
+   return;
+  }
+ }
+ // 오른쪽 조립 구역 클릭 시 부품 조립
+ if(dzx >= 185 && dzx <= 295 && dzy >= 45 && dzy <= 175){
+  assembleNextGunplaPart();
+ }
+}
+
+function assembleNextGunplaPart(){
+ const kit = game.activeKit;
+ if(!kit) return;
+ const cutCount = kit.gates.filter(g => g.cut).length;
+ if(cutCount < 4){
+  log(`⚠️ 먼저 런너의 모든 게이트(4곳)를 니퍼로 잘라 부품을 분리하세요! (현재 ${cutCount}/4)`);
+  return;
+ }
+ if(kit.assembled < 4){
+  kit.assembled++;
+  const partNames = ['머리(헤드 발칸·블레이드 안테나)', '몸통(코어 블록·장갑)', '양팔(실드·빔 사벨)', '양다리(슬러스터·프레임)'];
+  spawnPixelParticles(240, 110, '#38bdf8', 12);
+  log(`🔧 [${partNames[kit.assembled-1]}] 조립 완료! (${kit.assembled}/4)`);
+  if(kit.assembled === 4){
+   game.finishedKits.push({...kit});
+   game.health = Math.min(100, game.health + (kit.heal || 15));
+   spawnPixelParticles(240, 100, '#fde047', 24);
+   log(`🎉 축하합니다! [${kit.name}] 조립을 완성하여 장식장에 전시했습니다!`);
+   game.activeKit = null;
+   game.gunplaMode = false;
+   updateUI();
+  }
+  renderRightPanel();
+ }
+}
+
+function startOrigamiStudio(){
+ game.origamiMode = true;
+ game.gunplaMode = false;
+ game.pixelMode = false;
+ game.origamiFolds = {top:false, bottom:false, left:false, right:false, diag:false};
+ game.origamiGimmick = null;
+ game.origamiHand = {x:160, y:115, pressing:0};
+ log('🦢 종이접기 작업대를 펼쳤습니다! 캐릭터 손으로 위·아래·좌·우·삼각 귀접기를 눌러보세요!');
+ renderRightPanel();
+}
+
+function foldOrigami(dir){
+ if(!game.origamiMode) startOrigamiStudio();
+ const posMap = {top:[160,64], bottom:[160,158], left:[108,110], right:[212,110], diag:[195,75]};
+ game.origamiFolds[dir] = !game.origamiFolds[dir];
+ const t = posMap[dir] || [160,110];
+ game.origamiHand = {x:t[0], y:t[1], pressing:18};
+ spawnPixelParticles(t[0], t[1], game.origamiColor, 10);
+ const f = game.origamiFolds;
+ const cnt = [f.top, f.bottom, f.left, f.right, f.diag].filter(Boolean).length;
+ if(f.diag && f.left && f.right && !f.bottom) game.origamiGimmick = 'plane';
+ else if(f.top && f.bottom && f.left && f.right && f.diag) game.origamiGimmick = 'crane';
+ else if(f.bottom && f.left && f.right && !f.top) game.origamiGimmick = 'boat';
+ else if(f.top && f.bottom && !f.left && !f.right) game.origamiGimmick = 'frog';
+ else if(cnt >= 2) game.origamiGimmick = 'star';
+ else game.origamiGimmick = null;
+ renderRightPanel();
+}
+
+function triggerOrigamiGimmick(){
+ const names = {
+  plane: '✈️ 종이비행기 날리기! 슝~ 하고 창공을 날아갑니다!',
+  crane: '🦢 종이학 날갯짓! 꼬리를 당기니 양날개가 팔랑팔랑 움직입니다!',
+  boat: '⛵ 종이배 띄우기! 잔잔한 물결 위를 둥실둥실 항해합니다!',
+  frog: '🐸 종이 개구리 점프! 엉덩이를 누르니 폴짝 뛰어오릅니다!',
+  star: '💠 종이 표창 회전! 팽이처럼 빙글빙글 돌아갑니다!'
+ };
+ const g = game.origamiGimmick || 'star';
+ game.health = Math.min(100, game.health + 12);
+ spawnPixelParticles(160, 105, '#fde047', 18);
+ log(`✨ 기믹 발동: ${names[g]} (체력 +12%)`);
+ updateUI();
+}
+
+function openPixelStudio(){
+ if(!game.inventory.some(i => i.id === 'grid_paper')){
+  log('📐 먼저 취미상점에서 [16×16 모눈종이 스케치북]을 구매해 주세요!');
+  return;
+ }
+ game.pixelMode = true;
+ game.gunplaMode = false;
+ game.origamiMode = false;
+ switchTab('place');
+}
+
+function paintPixelCell(idx){
+ game.pixelGrid[idx] = game.pixelColor;
+ renderRightPanel();
+}
+
+function savePixelArt(){
+ game.savedPixelArts.push([...game.pixelGrid]);
+ game.health = Math.min(100, game.health + 12);
+ spawnPixelParticles(160, 110, '#f472b6', 16);
+ log(`🖼️ 16×16 모눈종이 픽셀 작품을 저장했습니다! (총 ${game.savedPixelArts.length}작품, 체력 +12%)`);
+ updateUI();
+ renderRightPanel();
+}
+
+function useItem(invIdx){
+ const item = game.inventory[invIdx];
+ if(!item) return;
+ 
+ if(item.type === 'medicine'){
+  if(item.id === 'cold_med' && game.hasCold){
+   game.hasCold = false;
+   log('💊 감기약을 먹고 감기가 씻은 듯이 나았습니다!');
+  } else {
+   game.health = Math.min(100, game.health + 20);
+   log(`💊 ${item.name}을(를) 복용하여 컨디션이 좋아졌습니다.`);
+  }
+  game.inventory.splice(invIdx, 1);
+  updateUI(); renderRightPanel();
+  return;
+ }
+ 
+ if(item.energy){
+  game.inventory.splice(invIdx, 1);
+  game.health = Math.min(100, game.health + item.heal);
+  game.weight = +(game.weight + item.energy / 9000).toFixed(1);
+  spawnPixelParticles(game.charX, game.charY - 12, '#4ade80', 12);
+  log(`😋 [${item.name}]을(를) 맛있게 먹었습니다! (+${item.energy} kcal, 체력 +${item.heal}%)`);
+  updateUI(); renderRightPanel();
+ }
+}
+
+function doExercise(name, burnKcal, healthGain){
+ if(game.health < 15){
+  log('💦 체력이 너무 낮아 운동할 수 없습니다. 집에서 수면하거나 식사를 하세요!');
+  return;
+ }
+ game.health = Math.min(100, game.health + healthGain);
+ game.weight = Math.max(20, +(game.weight - burnKcal / 8500).toFixed(1));
+ advanceMinutes(60);
+ spawnPixelParticles(game.charX, game.charY - 12, '#38bdf8', 14);
+ log(`💪 [${name}] 완료! (${burnKcal} kcal 소모, 체력 +${healthGain}%)`);
+ updateUI();
+}
+
+function studySubject(subj){
+ game.studyExp += 10;
+ advanceMinutes(60);
+ spawnPixelParticles(game.charX, game.charY - 12, '#fde047', 12);
+ log(`📖 [${subj}] 수업을 열심히 수강했습니다! (누적 학업 성취도: ${game.studyExp}점)`);
+ updateUI();
+}
+
+function switchTab(tab){
+ rightTab = tab;
+ ['place','inv','phone','formula'].forEach(t => {
+  document.getElementById('tab-'+t).classList.toggle('active', t === tab);
+ });
+ renderRightPanel();
+}
+
+function renderRightPanel(){
+ const el = document.getElementById('rightContent');
+ if(!el) return;
+ const loc = game.location;
+
+ if(rightTab === 'place'){
+  let html = '';
+  if(game.gunplaMode && game.activeKit){
+   const kit = game.activeKit;
+   const cutCount = kit.gates.filter(g => g.cut).length;
+   html += `<div class="card">
+    <h3>🛠️ 1인칭 공방: ${kit.name}</h3>
+    <div style="margin-bottom:6px">
+     🔍 돋보기 줌: 
+     <button style="padding:4px 8px" onclick="game.gunplaZoom=Math.min(2.0, game.gunplaZoom+0.2);renderRightPanel()">➕ 확대</button>
+     <button style="padding:4px 8px" onclick="game.gunplaZoom=Math.max(0.5, game.gunplaZoom-0.2);renderRightPanel()">➖ 축소</button>
+     (현재: ${Math.round(game.gunplaZoom*100)}%)
+    </div>
+    <p>1단계: 마우스로 니퍼를 움직여 <b>노란 게이트(4곳)</b> 클릭해 자르기 (${cutCount}/4)</p>
+    <p>2단계: 게이트를 모두 자른 뒤 우측 도면 클릭하여 부품 조립 (${kit.assembled}/4)</p>
+    <div class="grid2">
+     <button class="btn-blue" onclick="assembleNextGunplaPart()">🔧 다음 부품 조립하기</button>
+     <button class="btn-red" onclick="closeGunplaStudio()">🚪 작업대 나가기</button>
+    </div>
+   </div>`;
+  }
+  if(game.origamiMode){
+   const f = game.origamiFolds;
+   html += `<div class="card">
+    <h3>🦢 캐릭터 손 인터랙티브 종이접기</h3>
+    <div style="margin:6px 0">색종이 색상:
+     ${['#f472b6','#38bdf8','#facc15','#4ade80','#a855f7'].map(c =>
+      `<button style="background:${c};padding:6px 10px;margin-right:4px" onclick="game.origamiColor='${c}';renderRightPanel()"> </button>`
+     ).join('')}
+    </div>
+    <div class="grid2">
+     <button onclick="foldOrigami('top')">⬆️ 위쪽 접기 ${f.top?'✅':''}</button>
+     <button onclick="foldOrigami('bottom')">⬇️ 아래쪽 접기 ${f.bottom?'✅':''}</button>
+     <button onclick="foldOrigami('left')">⬅️ 왼쪽 접기 ${f.left?'✅':''}</button>
+     <button onclick="foldOrigami('right')">➡️ 오른쪽 접기 ${f.right?'✅':''}</button>
+     <button class="btn-blue" onclick="foldOrigami('diag')">📐 대각선 귀접기 ${f.diag?'✅':''}</button>
+     <button class="btn-green" onclick="triggerOrigamiGimmick()">✨ 완성 기믹 작동!</button>
+    </div>
+    <button class="btn-red" style="width:100%;margin-top:6px" onclick="game.origamiMode=false;renderRightPanel()">닫기</button>
+   </div>`;
+  }
+  if(game.pixelMode){
+   const palette = ['#ef4444','#f97316','#facc15','#4ade80','#38bdf8','#6366f1','#ec4899','#1e293b','#94a3b8','#ffffff','#78350f','#14b8a6'];
+   html += `<div class="card">
+    <h3>📐 16×16 모눈종이 픽셀 스튜디오</h3>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">
+     ${palette.map(c => `<button style="background:${c};width:22px;height:22px;padding:0;border:${game.pixelColor===c?'2px solid #fff':'1px solid #000'}" onclick="game.pixelColor='${c}';renderRightPanel()"></button>`).join('')}
+    </div>
+    <div class="pixel-grid">
+     ${game.pixelGrid.map((col, idx) => `<div class="pixel-cell" style="background:${col}" onclick="paintPixelCell(${idx})"></div>`).join('')}
+    </div>
+    <div class="grid2">
+     <button class="btn-green" onclick="savePixelArt()">💾 작품 저장하기</button>
+     <button class="btn-amber" onclick="game.pixelGrid=Array(256).fill('#ffffff');renderRightPanel()">🧹 지우기</button>
+    </div>
+    <button class="btn-red" style="width:100%;margin-top:6px" onclick="game.pixelMode=false;renderRightPanel()">닫기</button>
+   </div>`;
+  }
+
+  if(loc === '집'){
+   const isWithParents = (game.houseId === 'parents');
+   html += `<div class="card">
+    <h3>🏠 ${isWithParents ? `부모님과 함께 사는 우리 집 (${game.name})` : `${game.name}의 독립 하우스`}</h3>
+    <p>${isWithParents ? '스마트폰 부동산에서 내 집을 계약해 독립하기 전까지 부모님과 함께 생활합니다.' : '독립하여 나만의 멋진 공간에서 생활하고 있습니다!'}</p>
+    <div class="grid2">
+     <button class="btn-blue" onclick="go('거리',160,174)">🚪 현관 밖 메인스트리트</button>
+     <button class="btn-green" onclick="sleepAtHome()">🛏️ 침대에서 수면</button>
+     <button class="btn-amber" onclick="toggleTV()">📺 스마트 TV ${game.tvOn?'끄기':'켜기'}</button>
+     <button class="btn-pink" onclick="openGunplaStudio()">🛠️ 집 공방 작업대</button>
+     <button onclick="startOrigamiStudio()">🦢 색종이 접기</button>
+     <button onclick="openPixelStudio()">📐 모눈종이 픽셀</button>
+    </div>
+    ${game.homeDecor.includes('tv') && game.tvOn ? `<div style="margin-top:8px;padding:8px;background:#0f172a;border-radius:8px;border:1px solid #38bdf8;color:#fde047">📺 <b>[LIVE 뉴스]</b> ${NEWS_HEADLINES[newsIdx]}</div>` : ''}
+   </div>`;
+   if(isWithParents){
+    html += `<div class="card">
+     <h3>👨‍👩‍👧 부모님과 함께하는 가족 시간</h3>
+     <div class="grid2">
+      <button class="btn-amber" onclick="talkWithParents()">💬 부모님과 대화하기</button>
+      <button class="btn-green" onclick="go('호수공원',265,112)">🏞️ 가족 호수공원 산책</button>
+     </div>
+    </div>`;
+   }
+  } else if(loc === '거리'){
+   html += `<div class="card">
+    <h3>🏙️ 메인스트리트 (중앙 십자거리)</h3>
+    <p>도로를 따라 걸어가거나 빠른 이동 버튼으로 원하는 장소에 방문하세요!</p>
+    <div class="grid2">
+     <button class="btn-blue" onclick="go('학교·학원거리',160,184)">⬆️ 학교·학원거리</button>
+     <button class="btn-green" onclick="go('호수공원',284,112)">⬅️ 호수공원</button>
+     <button class="btn-amber" onclick="go('라이프 마트',36,130)">➡️ 라이프 마트</button>
+     <button class="btn-pink" onclick="go('집',160,182)">⬇️ 우리 집</button>
+     <button onclick="go('국제공항',160,176)">✈️ 국제공항</button>
+     <button onclick="go('크루즈 항구',160,176)">🛳️ 크루즈 항구</button>
+     <button onclick="go('베이커리 카페',160,176)">🥖 베이커리 카페</button>
+     <button onclick="go('라이프 약국',160,176)">🏥 라이프 약국</button>
+    </div>
+   </div>`;
+  } else if(loc === '라이프 마트'){
+   html += `<div class="card">
+    <h3>🏪 라이프 마트 (24시 편의점)</h3>
+    <p>왼쪽 매대 상품을 클릭해 손에 들고 오른쪽 <b>💳 계산대</b>에서 결제하세요!</p>
+    ${MART_ITEMS.map((m,i) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+     <span>${m.name} (${m.price.toLocaleString()}원 / ${m.energy}kcal)</span>
+     <button style="padding:4px 8px" onclick="pickMartItem(${i})">✋ 들기</button>
+    </div>`).join('')}
+    <button class="btn-green" style="width:100%;margin-top:6px" onclick="checkoutMartItem()">💳 계산원에게 결제하기</button>
+   </div>`;
+  } else if(loc === '베이커리 카페'){
+   html += `<div class="card">
+    <h3>🥖 베이커리 카페</h3>
+    ${CAFE_ITEMS.map((c,i) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+     <span>${c.name} (${c.price.toLocaleString()}원)</span>
+     <button style="padding:4px 8px" onclick="pickCafeItem(${i})">✋ 들기</button>
+    </div>`).join('')}
+    <button class="btn-green" style="width:100%;margin-top:6px" onclick="checkoutCafeItem()">💳 카운터 결제하기</button>
+   </div>`;
+  } else if(loc === '라이프 약국'){
+   html += `<div class="card">
+    <h3>🏥 라이프 약국</h3>
+    <button class="btn-blue" style="width:100%;margin-bottom:8px" onclick="visitDoctor()">👨‍⚕️ 의사 선생님 진찰받기 (5,000원)</button>
+    ${PHARMACY_ITEMS.map((p,i) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+     <span>${p.name} (${p.price.toLocaleString()}원)</span>
+     <button style="padding:4px 8px" onclick="pickPharmacyItem(${i})">✋ 선택</button>
+    </div>`).join('')}
+    <button class="btn-green" style="width:100%;margin-top:6px" onclick="checkoutPharmacyItem()">💳 약사에게 결제하기</button>
+   </div>`;
+  } else if(loc === '취미상점'){
+   html += `<div class="card">
+    <h3>🎨 취미상점 & 건프라 공방</h3>
+    <p>SD~PG 건프라 및 공구세트, 색종이 등을 구매하세요.</p>
+    ${HOBBY_ITEMS.map((h,i) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+     <span>${h.name} (${h.price.toLocaleString()}원)</span>
+     <div>
+      <button style="padding:4px 6px" onclick="pickHobbyItem(${i})">✋ 들기</button>
+      <button class="btn-amber" style="padding:4px 6px" onclick="buyHobbyItem(${i})">구매</button>
+     </div>
+    </div>`).join('')}
+    <div class="grid2">
+     <button class="btn-blue" onclick="openGunplaStudio()">🛠️ 1인칭 공방 작업대</button>
+     <button class="btn-pink" onclick="startOrigamiStudio()">🦢 종이접기 체험</button>
+    </div>
+   </div>
+   <div class="card">
+    <h3>📺 우리 집 인테리어 & 가전 코너</h3>
+    ${HOME_ITEMS.map((hi,idx) => `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0">
+     <span>${hi.name} (${hi.price.toLocaleString()}원)</span>
+     <button class="btn-green" style="padding:4px 8px" onclick="buyHomeItem(${idx})">설치 구매</button>
+    </div>`).join('')}
+   </div>`;
+  } else if(loc === '학교·학원거리'){
+   html += `<div class="card">
+    <h3>🏫 학교·학원 & 취미 거리</h3>
+    <div class="grid2">
+     <button onclick="go('초등학교',160,175)">🏫 초등학교</button>
+     <button onclick="go('중학교',160,175)">🏫 중학교</button>
+     <button onclick="go('고등학교',160,175)">🎓 고등학교</button>
+     <button onclick="go('대학교',160,175)">🏛️ 대학교</button>
+     <button class="btn-pink" onclick="go('취미상점',160,178)">🎨 취미상점·공방</button>
+     <button class="btn-amber" onclick="go('학원',160,175)">📚 입시·코딩학원</button>
+     <button class="btn-blue" onclick="go('수영장',160,192)">🏊 실내 수영장</button>
+     <button onclick="go('거리',160,52)">⬇️ 메인스트리트</button>
+    </div>
+   </div>`;
+  } else if(['초등학교','중학교','고등학교','대학교','학원'].includes(loc)){
+   const subjects = loc === '대학교' ? game.univSchedule : ['국어·문학 탐구', '수학·논리 사고', '과학·실험 탐구', '사회·한국사', '영어·글로벌 회화', '정보·AI 코딩'];
+   html += `<div class="card">
+    <h3>📖 ${loc} 강의실</h3>
+    <p>대한민국 1년 표준 교육과정에 맞춰 수업을 들으며 성장하세요!</p>
+    <div class="grid2">
+     ${subjects.map(s => `<button class="btn-blue" onclick="studySubject('${s}')">${s}</button>`).join('')}
+    </div>
+    <button style="width:100%;margin-top:8px" onclick="go('학교·학원거리',160,115)">🚪 학교·학원거리로 나오기</button>
+   </div>`;
+  } else if(loc === '수영장'){
+   html += `<div class="card">
+    <h3>🏊 실내 수영장</h3>
+    <p>물 레인 안에서 자유형·접영 수영 강습을 받으며 체력을 단련하세요!</p>
+    <div class="grid2">
+     <button class="btn-blue" onclick="doExercise('자유형 500m 수영', 320, 12)">🏊 자유형 수영</button>
+     <button class="btn-green" onclick="doExercise('아쿠아 유산소 트레이닝', 260, 10)">💦 아쿠아 운동</button>
+    </div>
+    <button style="width:100%;margin-top:8px" onclick="go('학교·학원거리',160,115)">🚪 거리로 나오기</button>
+   </div>`;
+  } else if(loc === '호수공원'){
+   html += `<div class="card">
+    <h3>🏞️ 호수공원</h3>
+    <p>4방향 나무 다리를 건너며 사계절 나무와 잔잔히 헤엄치는 오리 3마리를 감상하세요.</p>
+    <div class="grid2">
+     <button class="btn-green" onclick="doExercise('호수 둘레길 조깅', 240, 10)">🏃 호수 산책·조깅</button>
+     <button class="btn-blue" onclick="go('거리',36,112)">➡️ 메인스트리트로</button>
+    </div>
+   </div>`;
+  } else if(loc === '국제공항' || loc === '크루즈 항구'){
+   html += `<div class="card">
+    <h3>${loc === '국제공항' ? '✈️ 인천·라이프 국제공항' : '🛳️ 라이프 크루즈 항구'}</h3>
+    <p>${loc === '국제공항' ? '세계 각지로 떠나는 여객기와 출국 게이트가 보입니다.' : '푸른 바다를 항해하는 대형 여객선과 부두가 펼쳐져 있습니다.'}</p>
+    <div class="grid2">
+     <button class="btn-blue" onclick="if(payMoney(350000,'해외 힐링 투어')){startTravelAnimation();}">🌍 해외 여행 (35만원)</button>
+     <button class="btn-amber" onclick="go('거리',160,145)">🚶 메인스트리트 복귀</button>
+    </div>
+   </div>`;
+  }
+  el.innerHTML = html;
+ } else if(rightTab === 'inv'){
+  el.innerHTML = `
+   <div class="card">
+    <h3>🎒 가방 & 소지품 (${game.inventory.length}개)</h3>
+    ${game.inventory.length === 0 ? '<p>가방이 비어 있습니다.</p>' : game.inventory.map((it, idx) => `
+     <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+      <span>${it.name}</span>
+      ${it.energy || it.type==='medicine' ? `<button class="btn-green" style="padding:3px 8px" onclick="useItem(${idx})">🍴 사용</button>` :
+        it.id === 'grid_paper' ? `<button class="btn-blue" style="padding:3px 8px" onclick="openPixelStudio()">📐 그리기</button>` :
+        it.id === 'origami_pack' ? `<button class="btn-pink" style="padding:3px 8px" onclick="startOrigamiStudio()">🦢 접기</button>` : '<span>보유중</span>'}
+     </div>
+    `).join('')}
+   </div>
+   <div class="card">
+    <h3>🏆 완성한 건프라 장식장 (${game.finishedKits.length}기)</h3>
+    ${game.finishedKits.length === 0 ? '<p>아직 완성한 건프라가 없습니다. 취미상점에서 SD~PG 키트를 조립해 보세요!</p>' :
+      game.finishedKits.map(k => `<div style="padding:4px 0">🤖 <b>${k.name}</b> — 거실 장식장 전시중</div>`).join('')}
+   </div>
+   <div class="card">
+    <h3>🖼️ 저장한 모눈종이 픽셀 아트 (${game.savedPixelArts.length}작품)</h3>
+    <p>작품 수: ${game.savedPixelArts.length}점</p>
+   </div>`;
+ } else if(rightTab === 'phone'){
+  const stockList = [
+   {key:'semi', name:'💾 라이프반도체'},
+   {key:'bio', name:'🧬 한빛바이오'},
+   {key:'game', name:'🎮 넥스트게임즈'},
+   {key:'auto', name:'🤖 현대모빌리티'},
+   {key:'battery', name:'🔋 에코배터리'}
+  ];
+  el.innerHTML = `
+   <div class="card">
+    <h3>📱 스마트폰 — 증권 시장 & 알바</h3>
+    <p>보유 현금: <b>${game.age < 10 ? '부모님 부양' : (game.money >= 100000000 ? formatKoreanPrice(game.money) : game.money.toLocaleString() + '원')}</b></p>
+    <div style="margin:6px 0">
+     ${stockList.map(s => `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+       <span>${s.name}: ${game.stocks[s.key].toLocaleString()}원 (${game.myStocks[s.key]}주)</span>
+       <div>
+        <button style="padding:3px 6px" onclick="buyStock('${s.key}')">매수</button>
+        <button style="padding:3px 6px" onclick="sellStock('${s.key}')">매도</button>
+       </div>
+      </div>
+     `).join('')}
+    </div>
+    <button class="btn-amber" style="width:100%;margin-top:6px" onclick="doPartTimeJob()">💼 단기 알바하기 (+45,000원 / 2시간, 16세~)</button>
+    <button class="btn-blue" style="width:100%;margin-top:6px" onclick="doFullTimeJob()">👔 정규직 업무 (+150,000원 / 8시간, 24세~)</button>
+   </div>
+   <div class="card">
+    <h3>🛵 라이프 배달 앱 (배달비 2,000원 포함)</h3>
+    <p>주문 시 라이더가 즉시 배달해 가방에 보관됩니다!</p>
+    ${DELIVERY_MENU.map((d, idx) => `
+     <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0;padding:4px 6px;background:#0f172a;border-radius:6px">
+      <span>${d.name} (${d.price.toLocaleString()}원)</span>
+      <button class="btn-pink" style="padding:3px 8px" onclick="orderDelivery(${idx})">🛵 주문</button>
+     </div>
+    `).join('')}
+   </div>
+   <div class="card">
+    <h3>🏢 부동산 매매 (20세 이상 독립)</h3>
+    ${HOUSES.map(h => `<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0">
+     <span>${h.name} (${formatKoreanPrice(h.price)})</span>
+     <button class="btn-green" style="padding:4px 8px" onclick="buyHouse('${h.id}')">${game.houseId===h.id?'거주중':'계약'}</button>
+    </div>`).join('')}
+   </div>`;
+ } else if(rightTab === 'formula'){
+  const ke = (0.5 * game.calcMass * Math.pow(game.calcForce/10, 2)).toFixed(1);
+  const workJ = (game.calcForce * game.calcDist).toLocaleString();
+  el.innerHTML = `
+   <div class="card">
+    <h3>📐 수동 열량·역학 공식 계산기</h3>
+    <p>질량(kg): <input type="number" value="${game.calcMass}" style="width:65px" onchange="game.calcMass=+this.value;renderRightPanel()">
+       힘(N): <input type="number" value="${game.calcForce}" style="width:65px" onchange="game.calcForce=+this.value;renderRightPanel()">
+       이동거리(m): <input type="number" value="${game.calcDist}" style="width:65px" onchange="game.calcDist=+this.value;renderRightPanel()"></p>
+    <p>⚡ 일(에너지) <b>W = F × s</b> = <b>${workJ} J</b></p>
+    <p>🏃 운동에너지 <b>Ek = ½mv²</b> = <b>${ke} J</b></p>
+   </div>
+   <div class="card">
+    <h3>🇰🇷 대한민국 학령기 안내</h3>
+    <p>• 0~7세: 영유아기 (부모님 보호·유모차 외출)</p>
+    <p>• 8~12세: 초등학교 | 13~15세: 중학교 | 16~18세: 고등학교</p>
+    <p>• 20세: 성인 독립 & 시드머니 5,000만 원 지급</p>
+   </div>`;
+ }
+}
+
+function buyStock(key){
+ if(game.age < 10){ log('📱 주식 투자는 10세 이상부터 가능합니다.'); return; }
+ const p = game.stocks[key];
+ if(!payMoney(p, '주식 1주')) return;
+ game.myStocks[key]++;
+ updateUI(); renderRightPanel();
+}
+function sellStock(key){
+ if(game.myStocks[key] <= 0){ log('📉 매도할 주식이 없습니다.'); return; }
+ game.myStocks[key]--;
+ game.money += game.stocks[key];
+ log(`📈 주식 1주 매도 완료! (+${game.stocks[key].toLocaleString()}원)`);
+ updateUI(); renderRightPanel();
+}
+function doPartTimeJob(){
+ if(game.age < 16){ log('💼 아르바이트는 16세 이상부터 가능합니다.'); return; }
+ game.money += 45000;
+ game.health = Math.max(10, game.health - 8);
+ advanceMinutes(120);
+ log('💼 카페·편의점 단기 알바 완료! 급여 45,000원이 입금되었습니다.');
+ updateUI(); renderRightPanel();
+}
+function doFullTimeJob(){
+ if(game.age < 24){ log('👔 정규직 업무는 24세 이상부터 가능합니다.'); return; }
+ game.money += 150000;
+ game.health = Math.max(10, game.health - 25);
+ advanceMinutes(480); // 8시간 소요
+ log('👔 직장 출근 완료! 일급 150,000원이 입금되었습니다.');
+ updateUI(); renderRightPanel();
+}
+function buyHouse(id){
+ const h = HOUSES.find(x => x.id === id);
+ if(!h) return;
+ if(game.age < 20){ log('🏢 부동산 계약은 20세 성인부터 가능합니다!'); return; }
+ if(!payMoney(h.price, h.name)) return;
+ const wasWithParents = (game.houseId === 'parents');
+ game.houseId = h.id;
+ log(`🎉 [${h.name}] (${formatKoreanPrice(h.price)}) 계약 완료! ${wasWithParents ? '부모님 댁에서 독립하여 내 집으로 이사했습니다!' : '새로운 집으로 이사했습니다!'}`);
+ updateUI(); renderRightPanel();
+}
+
+function talkWithParents(){
+ const msgs = [
+  '👩 엄마: "오늘 밥은 잘 챙겨 먹었니? 건강이 최고란다!"',
+  '👨 아빠: "무슨 일이든 꾸준히 하면 꼭 해낼 수 있어. 아빠가 항상 응원한다!"',
+  '👩 엄마: "방 정리도 깔끔하고 취미 생활도 열심히 하는 모습이 보기 좋구나!"',
+  '👨 아빠: "나중에 20살이 되어 독립할 때까지 부모님이 든든하게 지켜줄게!"'
+ ];
+ game.health = Math.min(100, game.health + 5);
+ spawnPixelParticles(165, 112, '#f472b6', 10);
+ log(msgs[Math.floor(Math.random() * msgs.length)] + ' (체력 +5%)');
+ updateUI();
+}
+
+function orderDelivery(idx){
+ const d = DELIVERY_MENU[idx];
+ if(!d) return;
+ if(!payMoney(d.price, `배달: ${d.name}`)) return;
+ game.inventory.push({...d});
+ spawnPixelParticles(game.charX, game.charY - 12, '#f472b6', 14);
+ log(`🛵 라이더: "주문하신 [${d.name}] 배달 도착했습니다!" (가방에 보관됨)`);
+ updateUI(); renderRightPanel();
+}
+
+function drawBadge(text, x, y){
+ ctx.font = 'bold 9.5px "Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+ const w = ctx.measureText(text).width + 12;
+ ctx.fillStyle = 'rgba(15,23,42,0.88)';
+ ctx.fillRect(x - w/2, y - 9, w, 15);
+ ctx.strokeStyle = '#fde047';
+ ctx.lineWidth = 1;
+ ctx.strokeRect(x - w/2 + 0.5, y - 8.5, w - 1, 14);
+ ctx.fillStyle = '#fef08a';
+ ctx.textAlign = 'center';
+ ctx.textBaseline = 'middle';
+ ctx.fillText(text, x, y - 1);
+}
+
+function drawSeasonTree(x, y){
+ const s = game.seasonIdx;
+ ctx.fillStyle = '#78350f';
+ ctx.fillRect(x - 3, y, 6, 12);
+ ctx.fillStyle = s === 0 ? '#f9a8d4' : s === 1 ? '#22c55e' : s === 2 ? '#f97316' : '#e2e8f0';
+ ctx.beginPath();
+ ctx.arc(x, y - 4, 11, 0, Math.PI*2);
+ ctx.fill();
+}
+
+function drawPerson(x, y, hairColor, shirtColor, scale=1, dir='down', frame=0){
+ ctx.save();
+ ctx.translate(x, y);
+ ctx.scale(scale, scale);
+ const bob = Math.sin(frame * 0.6) * 1.2;
+ // 그림자
+ ctx.fillStyle = 'rgba(0,0,0,0.28)';
+ ctx.beginPath();
+ ctx.ellipse(0, 12, 7, 3, 0, 0, Math.PI*2);
+ ctx.fill();
+ // 다리
+ ctx.fillStyle = '#1e293b';
+ ctx.fillRect(-4, 4, 3, 8 + (frame%2===0?0:-1));
+ ctx.fillRect(1, 4, 3, 8 + (frame%2===1?0:-1));
+ // 몸통
+ ctx.fillStyle = shirtColor;
+ ctx.fillRect(-6, -6 + bob, 12, 11);
+ // 팔
+ ctx.fillStyle = '#fed7aa';
+ if(dir === 'left'){
+  ctx.fillRect(-2, -4 + bob, 4, 7);
+ } else if(dir === 'right'){
+  ctx.fillRect(-2, -4 + bob, 4, 7);
+ } else {
+  ctx.fillRect(-8, -5 + bob, 2, 7);
+  ctx.fillRect(6, -5 + bob, 2, 7);
+ }
+ // 머리
+ ctx.fillStyle = '#fed7aa';
+ ctx.fillRect(-5, -15 + bob, 10, 9);
+ // 머리카락
+ ctx.fillStyle = hairColor;
+ ctx.fillRect(-5, -16 + bob, 10, 4);
+ // 눈
+ ctx.fillStyle = '#0f172a';
+ if(dir === 'left'){
+  ctx.fillRect(-4, -11 + bob, 1.8, 1.8);
+ } else if(dir === 'right'){
+  ctx.fillRect(2.2, -11 + bob, 1.8, 1.8);
+ } else if(dir !== 'up'){
+  ctx.fillRect(-3, -11 + bob, 1.6, 1.6);
+  ctx.fillRect(1.5, -11 + bob, 1.6, 1.6);
+ }
+ ctx.restore();
+}
+
+function drawStroller(x, y, dir, hairColor){
+ ctx.save();
+ ctx.translate(x, y);
+ // 그림자
+ ctx.fillStyle = 'rgba(0,0,0,0.28)';
+ ctx.beginPath(); ctx.ellipse(0, 12, 10, 4, 0, 0, Math.PI*2); ctx.fill();
+ // 바퀴
+ ctx.fillStyle = '#0f172a';
+ ctx.beginPath(); ctx.arc(-6, 12, 3, 0, Math.PI*2); ctx.fill();
+ ctx.beginPath(); ctx.arc(6, 12, 3, 0, Math.PI*2); ctx.fill();
+ // 몸체
+ ctx.fillStyle = '#cbd5e1';
+ ctx.fillRect(-8, 2, 16, 10);
+ ctx.fillStyle = '#94a3b8';
+ ctx.fillRect(-10, -4, 20, 6);
+ // 아기
+ ctx.fillStyle = '#fed7aa';
+ ctx.fillRect(-4, -12, 8, 8);
+ ctx.fillStyle = hairColor;
+ ctx.fillRect(-4, -13, 8, 3);
+ // 손잡이
+ ctx.strokeStyle = '#475569';
+ ctx.lineWidth = 2;
+ if (dir === 'left') {
+  ctx.beginPath(); ctx.moveTo(6, 4); ctx.lineTo(12, -8); ctx.stroke();
+ } else if (dir === 'right') {
+  ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(-12, -8); ctx.stroke();
+ } else {
+  ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(-6, -8); ctx.lineTo(6, -8); ctx.lineTo(6, 4); ctx.stroke();
+ }
+ ctx.restore();
+}
+
+function drawGunplaMiniature(kit, x, y){
+ const gradeScale = {SD:0.72, HG:0.9, RG:0.95, MG:1.1, PG:1.3}[kit.grade] || 1;
+ ctx.save();
+ ctx.translate(x, y);
+ ctx.scale(gradeScale, gradeScale);
+ // PG 등급 사이코 프레임 발광
+ if(kit.grade === 'PG' || kit.type.includes('unicorn') || kit.type.includes('banshee') || kit.type === 'phenex' || kit.type === 'perfectibility'){
+  ctx.fillStyle = 'rgba(56,189,248,0.22)';
+  ctx.beginPath();
+  ctx.arc(0, -4, 13, 0, Math.PI*2);
+  ctx.fill();
+ }
+ if(kit.type === 'ball'){
+  ctx.fillStyle = kit.main;
+  ctx.beginPath();
+  ctx.arc(0, -4, 8, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = kit.sub;
+  ctx.fillRect(-3, -14, 6, 4);
+  ctx.fillRect(-9, -4, 3, 6);
+  ctx.fillRect(6, -4, 3, 6);
+ } else {
+  // 페넥스·퍼펙티빌리티 백팩 날개
+  if(kit.type === 'phenex' || kit.type === 'perfectibility'){
+   ctx.fillStyle = kit.sub;
+   ctx.fillRect(-13, -11, 5, 11);
+   ctx.fillRect(8, -11, 5, 11);
+  }
+  ctx.fillStyle = kit.main;
+  ctx.fillRect(-5, -13, 10, 7);
+  ctx.fillRect(-6, -6, 12, 9);
+  ctx.fillRect(-5, 3, 4, 7);
+  ctx.fillRect(1, 3, 4, 7);
+  ctx.fillStyle = kit.sub;
+  ctx.fillRect(-4, -5, 8, 4);
+  ctx.fillStyle = kit.accent;
+  ctx.fillRect(-4, -15, 8, 2);
+ }
+ ctx.restore();
+}
+
+function renderGunplaFirstPerson(){
+ const kit = game.activeKit;
+ // 돋보기 줌
+ ctx.save();
+ ctx.translate(160, 110);
+ ctx.scale(game.gunplaZoom, game.gunplaZoom);
+ ctx.translate(-160, -110);
+
+ // 초록 커팅 매트
+ ctx.fillStyle = '#14532d';
+ ctx.fillRect(0, 0, 320, 220);
+ ctx.strokeStyle = 'rgba(187,247,208,0.25)';
+ ctx.lineWidth = 1;
+ for(let gx=16; gx<320; gx+=16){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,220); ctx.stroke(); }
+ for(let gy=16; gy<220; gy+=16){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(320,gy); ctx.stroke(); }
+
+ drawBadge(`🛠️ 1인칭 공방: ${kit.name}`, 160, 18);
+
+ // 왼쪽 런너 프레임
+ ctx.strokeStyle = '#94a3b8';
+ ctx.lineWidth = 4;
+ ctx.strokeRect(42, 46, 116, 126);
+ ctx.beginPath(); ctx.moveTo(42, 109); ctx.lineTo(158, 109); ctx.stroke();
+ ctx.beginPath(); ctx.moveTo(100, 46); ctx.lineTo(100, 172); ctx.stroke();
+
+ // 4개 파츠 + 노란 게이트
+ kit.gates.forEach((g, i) => {
+  ctx.fillStyle = g.cut ? '#4ade80' : kit.main;
+  ctx.fillRect(g.x - 14, g.y - 12, 28, 24);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(g.x - 14, g.y - 12, 28, 24);
+  if(!g.cut){
+   ctx.fillStyle = '#facc15';
+   ctx.beginPath();
+   ctx.arc(g.x, g.y, 6, 0, Math.PI*2);
+   ctx.fill();
+  }
+ });
+ drawBadge('✂️ 노란 게이트 클릭 절단', 100, 192);
+
+ // 오른쪽 조립 도면 구역
+ ctx.fillStyle = 'rgba(15,23,42,0.72)';
+ ctx.fillRect(184, 46, 114, 126);
+ ctx.strokeStyle = '#38bdf8';
+ ctx.strokeRect(184, 46, 114, 126);
+ if(kit.assembled > 0){
+  drawGunplaMiniature(kit, 241, 112);
+ }
+ drawBadge(`조립 진행 (${kit.assembled}/4)`, 241, 192);
+
+ // 1인칭 플레이어 손 + 니퍼
+ const nx = game.nipperPos.x, ny = game.nipperPos.y;
+ const rx = (nx - 160) / game.gunplaZoom + 160;
+ const ry = (ny - 110) / game.gunplaZoom + 110;
+ 
+ ctx.fillStyle = '#fed7aa';
+ ctx.fillRect(rx + 4, ry + 6, 14, 18);
+ ctx.strokeStyle = '#38bdf8';
+ ctx.lineWidth = 3;
+ ctx.beginPath();
+ ctx.moveTo(rx, ry); ctx.lineTo(rx + 8, ry + 10);
+ ctx.moveTo(rx + 4, ry - 2); ctx.lineTo(rx + 10, ry + 8);
+ ctx.stroke();
+ 
+ ctx.restore(); // 줌 해제
+}
+
+function renderOrigamiFirstPerson(){
+ ctx.fillStyle = '#78350f';
+ ctx.fillRect(0, 0, 320, 220);
+ ctx.fillStyle = '#fef3c7';
+ ctx.fillRect(24, 28, 272, 168);
+ drawBadge('🦢 캐릭터 손 인터랙티브 종이접기', 160, 16);
+
+ const f = game.origamiFolds;
+ ctx.fillStyle = game.origamiColor;
+ const topY = f.top ? 78 : 54;
+ const botY = f.bottom ? 142 : 166;
+ const leftX = f.left ? 124 : 98;
+ const rightX = f.right ? 196 : 222;
+ ctx.beginPath();
+ ctx.moveTo(leftX, topY);
+ ctx.lineTo(f.diag ? rightX - 18 : rightX, topY);
+ ctx.lineTo(rightX, f.diag ? topY + 18 : topY);
+ ctx.lineTo(rightX, botY);
+ ctx.lineTo(leftX, botY);
+ ctx.closePath();
+ ctx.fill();
+ ctx.strokeStyle = '#1e293b';
+ ctx.lineWidth = 2;
+ ctx.stroke();
+
+ if(game.origamiGimmick){
+  drawBadge(`✨ 기믹 준비됨: ${game.origamiGimmick.toUpperCase()}`, 160, 184);
+ }
+
+ // 캐릭터 양손
+ const hx = game.origamiHand.x, hy = game.origamiHand.y;
+ ctx.fillStyle = '#fed7aa';
+ ctx.beginPath(); ctx.arc(hx - 14, hy, 9, 0, Math.PI*2); ctx.fill();
+ ctx.beginPath(); ctx.arc(hx + 14, hy, 9, 0, Math.PI*2); ctx.fill();
+ ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 1.5;
+ ctx.strokeRect(hx - 20, hy - 5, 12, 10);
+ ctx.strokeRect(hx + 8, hy - 5, 12, 10);
+}
+
+function renderWorld(){
+ ctx.clearRect(0, 0, 320, 220);
+
+ if(game.traveling){
+  // 하늘 배경
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, 320, 220);
+  
+  // 구름
+  ctx.fillStyle = '#ffffff';
+  const t = Date.now() / 1000;
+  ctx.beginPath(); ctx.arc(50 - (t*20)%370, 40, 20, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(200 - (t*15)%420, 150, 30, 0, Math.PI*2); ctx.fill();
+
+  // 날아가는 비행기
+  const px = (game.travelFrame * 2) - 100; 
+  game.travelFrame++;
+
+  ctx.fillStyle = '#f8fafc'; // 몸체
+  ctx.beginPath(); ctx.moveTo(px, 100); ctx.lineTo(px+120, 100); ctx.lineTo(px+140, 115); ctx.lineTo(px, 115); ctx.fill();
+  ctx.fillStyle = '#3b82f6'; // 꼬리날개
+  ctx.fillRect(px+10, 70, 25, 30);
+  ctx.fillStyle = '#94a3b8'; // 날개
+  ctx.beginPath(); ctx.moveTo(px+70, 115); ctx.lineTo(px+90, 130); ctx.lineTo(px+110, 115); ctx.fill();
+  
+  // 창문
+  ctx.fillStyle = '#0f172a';
+  for(let i=0; i<4; i++){
+   const wx = px + 40 + (i * 20);
+   ctx.fillRect(wx, 105, 10, 6);
+  }
+
+  // 창문 안 얼굴들 (가족 여행 애니메이션)
+  // 주인공
+  ctx.fillStyle = '#fed7aa'; ctx.fillRect(px + 42, 106, 6, 4);
+  ctx.fillStyle = game.hairColor; ctx.fillRect(px + 42, 105, 6, 2);
+  
+  // 부모님 동행 조건
+  if (game.houseId === 'parents' || game.age < 10) {
+    // 엄마
+    ctx.fillStyle = '#fed7aa'; ctx.fillRect(px + 62, 106, 6, 4);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(px + 62, 105, 6, 2);
+    // 아빠
+    ctx.fillStyle = '#fed7aa'; ctx.fillRect(px + 82, 106, 6, 4);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(px + 82, 105, 6, 2);
+  }
+
+  drawBadge('✈️ 해외 여행 비행 중...', 160, 20);
+  return;
+ }
+
+ if(game.gunplaMode && game.activeKit){
+  renderGunplaFirstPerson();
+  return;
+ }
+ if(game.origamiMode){
+  renderOrigamiFirstPerson();
+  return;
+ }
+
+ const loc = game.location;
+ const charScale = Math.max(0.56, Math.min(1.06, 0.45 + (game.height / 290)));
+
+ if(loc === '집'){
+  // 벽과 마룻바닥
+  ctx.fillStyle = '#fde68a';
+  ctx.fillRect(0, 0, 320, 62);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(0, 62, 320, 158);
+  ctx.strokeStyle = 'rgba(120,53,15,0.25)';
+  for(let y=78; y<220; y+=16){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(320,y); ctx.stroke(); }
+
+  // 창문
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(132, 16, 56, 32);
+  ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+  ctx.strokeRect(132, 16, 56, 32);
+
+  // 침대 (왼쪽)
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(18, 76, 54, 42);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(22, 80, 20, 12);
+  drawBadge('🛏️ 침대', 45, 72);
+
+  // 가정용 공방 작업대 (설치 시)
+  if(game.homeDecor.includes('workshop')){
+   ctx.fillStyle = '#15803d';
+   ctx.fillRect(18, 134, 62, 36);
+   ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 1.5;
+   ctx.strokeRect(21, 137, 56, 30);
+   drawBadge('🛠️ 집 공방', 49, 130);
+  }
+
+  // 거실 러그 & 소파 & 스마트 TV
+  ctx.fillStyle = '#fca5a5';
+  ctx.fillRect(108, 96, 104, 62);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(122, 142, 76, 18);
+  if(game.homeDecor.includes('tv')){
+   ctx.fillStyle = game.tvOn ? '#38bdf8' : '#0f172a';
+   ctx.fillRect(134, 70, 52, 16);
+   drawBadge(game.tvOn ? '📺 LIVE NEWS' : '📺 TV', 160, 66);
+  }
+
+  // 완성 건프라 거실 장식장
+  if(game.finishedKits.length > 0){
+   ctx.fillStyle = '#334155';
+   ctx.fillRect(88, 66, 36, 24);
+   const latest = game.finishedKits[game.finishedKits.length - 1];
+   drawGunplaMiniature(latest, 106, 80);
+  }
+
+  // 주방 싱크대 & 식탁 (오른쪽)
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(240, 68, 66, 26);
+  ctx.fillStyle = '#92400e';
+  ctx.fillRect(246, 114, 52, 32);
+  drawBadge('🍽️ 주방', 272, 64);
+
+  // 현관 매트
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(136, 198, 48, 18);
+  drawBadge('⬇️ 현관 밖 거리', 160, 194);
+
+  if(game.houseId === 'parents'){
+   drawPerson(118, 118, '#1e293b', '#f43f5e', 1.0, 'down', 0);
+   drawPerson(214, 118, '#1e293b', '#2563eb', 1.0, 'down', 0);
+  }
+ } else if(loc === '거리'){
+  ctx.fillStyle = '#4ade80';
+  ctx.fillRect(0, 0, 320, 220);
+  // 십자 도로
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(124, 0, 72, 220);
+  ctx.fillRect(0, 86, 320, 48);
+
+  // 메인스트리트 4개 코너 건물
+  const buildings = [
+   {x:14, y:14, w:96, h:58, roof:'#f97316', label:'🥖 베이커리 카페'},
+   {x:210, y:14, w:96, h:58, roof:'#10b981', label:'🏥 라이프 약국'},
+   {x:14, y:146, w:96, h:54, roof:'#0284c7', label:'✈️ 국제공항'},
+   {x:210, y:146, w:96, h:54, roof:'#1d4ed8', label:'🛳️ 크루즈 항구'}
+  ];
+  buildings.forEach(b => {
+   ctx.fillStyle = '#f8fafc';
+   ctx.fillRect(b.x, b.y + 14, b.w, b.h - 14);
+   ctx.fillStyle = b.roof;
+   ctx.fillRect(b.x - 2, b.y, b.w + 4, 16);
+   drawBadge(b.label, b.x + b.w/2, b.y + b.h/2 + 4);
+  });
+
+  drawSeasonTree(114, 74);
+  drawSeasonTree(206, 74);
+  drawBadge('⬆️ 학교·학원거리', 160, 20);
+  drawBadge('⬅️ 호수공원', 48, 110);
+  drawBadge('➡️ 라이프 마트', 272, 110);
+  drawBadge('⬇️ 우리 집', 160, 204);
+ } else if(loc === '베이커리 카페' || loc === '라이프 약국'){
+  ctx.fillStyle = loc === '베이커리 카페' ? '#fef3c7' : '#f0fdf4';
+  ctx.fillRect(0, 0, 320, 220);
+  
+  // 출구 매트
+  ctx.fillStyle = '#d1d5db';
+  ctx.fillRect(136, 198, 48, 18);
+
+  if(loc === '라이프 약국'){
+   drawBadge('🏥 라이프 약국', 160, 20);
+   // 약사 카운터
+   ctx.fillStyle = '#10b981'; ctx.fillRect(200, 80, 80, 60);
+   drawPerson(240, 110, '#1e293b', '#ffffff', 1.0, 'left', 0);
+   drawBadge('💳 카운터', 240, 70);
+   // 의사
+   ctx.fillStyle = '#e2e8f0'; ctx.fillRect(40, 80, 80, 60);
+   drawPerson(80, 110, '#94a3b8', '#ffffff', 1.0, 'down', 0);
+   drawBadge('👨‍⚕️ 의사 진료', 80, 70);
+  } else {
+   drawBadge('🥖 베이커리 카페', 160, 20);
+   
+   // 매대와 빵 그림
+   ctx.fillStyle = '#d97706'; ctx.fillRect(25, 85, 120, 45); // 매대 몸체
+   ctx.fillStyle = '#fcd34d'; ctx.fillRect(30, 90, 110, 35); // 매대 상단
+   
+   // 샌드위치 (idx 0)
+   ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.moveTo(35,115); ctx.lineTo(35,95); ctx.lineTo(55,115); ctx.fill();
+   ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.5; ctx.stroke();
+   ctx.fillStyle = '#4ade80'; ctx.fillRect(38, 108, 12, 2);
+   ctx.fillStyle = '#f87171'; ctx.fillRect(38, 111, 12, 2);
+   
+   // 맘모스빵 (idx 1)
+   ctx.fillStyle = '#b45309';
+   ctx.beginPath(); ctx.ellipse(75, 105, 15, 9, 0, 0, Math.PI*2); ctx.fill();
+   ctx.fillStyle = '#4ade80'; // 완두 앙금 크럼블
+   ctx.fillRect(66, 100, 2, 2); ctx.fillRect(80, 102, 3, 2); ctx.fillRect(72, 108, 2, 2);
+
+   // 아이스 아메리카노 (idx 2)
+   ctx.fillStyle = '#0f172a'; // 커피
+   ctx.fillRect(95, 95, 10, 15);
+   ctx.fillStyle = '#e2e8f0'; // 뚜껑
+   ctx.fillRect(93, 93, 14, 3);
+   ctx.fillStyle = '#ef4444'; // 빨대
+   ctx.fillRect(99, 88, 2, 6);
+
+   // 자바칩 프라푸치노 (idx 3)
+   ctx.fillStyle = '#78350f'; // 초코
+   ctx.fillRect(115, 95, 10, 15);
+   ctx.fillStyle = '#ffffff'; // 휘핑 크림
+   ctx.beginPath(); ctx.arc(120, 95, 6, 0, Math.PI*2); ctx.fill();
+   ctx.fillStyle = '#10b981'; // 초록 빨대
+   ctx.fillRect(119, 85, 2, 7);
+
+   // 수제버거 (idx 4)
+   ctx.fillStyle = '#f59e0b'; // 번 상단
+   ctx.beginPath(); ctx.arc(135, 100, 8, Math.PI, 0); ctx.fill();
+   ctx.fillStyle = '#4ade80'; // 양상추
+   ctx.fillRect(127, 100, 16, 2);
+   ctx.fillStyle = '#78350f'; // 패티
+   ctx.fillRect(127, 103, 16, 4);
+   ctx.fillStyle = '#facc15'; // 치즈
+   ctx.fillRect(127, 107, 16, 2);
+   ctx.fillStyle = '#f59e0b'; // 번 하단
+   ctx.fillRect(127, 109, 16, 4);
+   
+   drawBadge('🥐 베이커리 매대 (클릭)', 85, 75);
+
+   // 계산대
+   ctx.fillStyle = '#f97316'; ctx.fillRect(200, 80, 80, 60);
+   drawPerson(240, 110, '#78350f', '#fef08a', 1.0, 'left', 0);
+   drawBadge('💳 카운터', 240, 70);
+  }
+  drawBadge('⬇️ 출구', 160, 206);
+ } else if(loc === '학교·학원거리'){
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(0, 0, 320, 220);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(0, 96, 320, 32);
+  ctx.fillRect(136, 96, 48, 124);
+
+  const spots = [
+   {x:12, y:18, w:76, h:64, c:'#38bdf8', t:'🏫 초등학교'},
+   {x:122, y:18, w:76, h:64, c:'#60a5fa', t:'🏫 중학교'},
+   {x:232, y:18, w:76, h:64, c:'#818cf8', t:'🏛️ 대학교'},
+   {x:10, y:136, w:48, h:52, c:'#f59e0b', t:'🎓 고교'},
+   {x:62, y:136, w:54, h:52, c:'#ec4899', t:'🎨 취미상점'},
+   {x:200, y:136, w:50, h:52, c:'#eab308', t:'📚 학원'},
+   {x:256, y:136, w:54, h:52, c:'#06b6d4', t:'🏊 수영장'}
+  ];
+  spots.forEach(s => {
+   ctx.fillStyle = s.c;
+   ctx.fillRect(s.x, s.y, s.w, s.h);
+   drawBadge(s.t, s.x + s.w/2, s.y + s.h/2);
+  });
+  drawBadge('⬇️ 메인스트리트', 160, 206);
+ } else if(loc === '호수공원'){
+  ctx.fillStyle = '#4ade80';
+  ctx.fillRect(0, 0, 320, 220);
+  // 큰 호수
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.ellipse(160, 112, 105, 72, 0, 0, Math.PI*2);
+  ctx.fill();
+  // 4방향 넓은 나무 다리
+  ctx.fillStyle = '#b45309';
+  ctx.fillRect(142, 34, 36, 156);
+  ctx.fillRect(48, 96, 224, 32);
+  // 잔잔히 헤엄치는 16비트 오리 3마리
+  const t = Date.now() / 900;
+  [[105, 72], [215, 76], [112, 154]].forEach(([dx, dy], idx) => {
+   const ox = dx + Math.sin(t + idx) * 8;
+   ctx.fillStyle = '#fef08a';
+   ctx.fillRect(ox - 5, dy - 3, 10, 6);
+   ctx.fillStyle = '#f97316';
+   ctx.fillRect(ox + 5, dy - 2, 3, 2);
+  });
+  drawSeasonTree(34, 36);
+  drawSeasonTree(286, 36);
+  drawSeasonTree(34, 184);
+  drawSeasonTree(286, 184);
+  drawBadge('➡️ 메인스트리트', 274, 112);
+ } else if(loc === '라이프 마트'){
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(0, 0, 320, 220);
+  drawBadge('🏪 라이프 마트 (상품 클릭 후 계산대 클릭)', 160, 18);
+  const martLabels = ['삼각김밥', '컵라면', '바나나우유', '닭가슴살', '샐러드', '도시락'];
+  // 2단 진열대 + 16비트 상품 도트 그림
+  for(let r=0; r<2; r++){
+   const sy = 64 + r*50;
+   ctx.fillStyle = '#2563eb';
+   ctx.fillRect(35, sy, 160, 40);
+   for(let c=0; c<3; c++){
+    const idx = r*3 + c;
+    const bx = 40 + c*51;
+    const by = sy + 5;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx, by, 44, 30);
+    ctx.strokeStyle = '#93c5fd';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, 44, 30);
+
+    // 16비트 식품 도트 그림
+    if(idx === 0){
+     // 삼각김밥 (흰 삼각형 + 검은 김)
+     ctx.fillStyle = '#f8fafc';
+     ctx.beginPath(); ctx.moveTo(bx+13, by+6); ctx.lineTo(bx+6, by+22); ctx.lineTo(bx+20, by+22); ctx.closePath(); ctx.fill();
+     ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+     ctx.fillStyle = '#0f172a'; ctx.fillRect(bx+10, by+15, 6, 7);
+    } else if(idx === 1){
+     // 컵라면 (빨간 컵 + 면발)
+     ctx.fillStyle = '#ef4444'; ctx.fillRect(bx+7, by+10, 12, 12);
+     ctx.fillStyle = '#fde047'; ctx.fillRect(bx+8, by+7, 10, 3);
+    } else if(idx === 2){
+     // 바나나우유 (노란 단지 병 + 초록 뚜껑)
+     ctx.fillStyle = '#facc15';
+     ctx.beginPath(); ctx.ellipse(bx+13, by+16, 6, 7, 0, 0, Math.PI*2); ctx.fill();
+     ctx.fillStyle = '#22c55e'; ctx.fillRect(bx+10, by+7, 6, 3);
+    } else if(idx === 3){
+     // 훈제 닭가슴살 (갈색 구이 + 그릴 줄무늬)
+     ctx.fillStyle = '#d97706';
+     ctx.beginPath(); ctx.ellipse(bx+13, by+15, 7, 5, -0.2, 0, Math.PI*2); ctx.fill();
+     ctx.strokeStyle = '#78350f'; ctx.beginPath(); ctx.moveTo(bx+10, by+12); ctx.lineTo(bx+14, by+18); ctx.stroke();
+    } else if(idx === 4){
+     // 리코타 샐러드 (초록 채소 + 방울토마토 + 흰 치즈)
+     ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(bx+13, by+16, 7, 0, Math.PI*2); ctx.fill();
+     ctx.fillStyle = '#ef4444'; ctx.fillRect(bx+9, by+13, 3, 3);
+     ctx.fillStyle = '#ffffff'; ctx.fillRect(bx+14, by+15, 4, 3);
+    } else {
+     // 고기도시락 (검은 도시락 용기 + 밥/반찬 칸)
+     ctx.fillStyle = '#1e293b'; ctx.fillRect(bx+6, by+8, 15, 13);
+     ctx.fillStyle = '#ffffff'; ctx.fillRect(bx+7, by+9, 6, 11);
+     ctx.fillStyle = '#f97316'; ctx.fillRect(bx+14, by+9, 6, 5);
+     ctx.fillStyle = '#eab308'; ctx.fillRect(bx+14, by+15, 6, 5);
+    }
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 7.5px "Malgun Gothic",sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(martLabels[idx], bx + 42, by + 17);
+   }
+  }
+  drawBadge('🛒 식품 진열대', 115, 56);
+  // 오른쪽 계산대 & 계산원
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(228, 90, 74, 70);
+  drawPerson(282, 118, '#1e293b', '#38bdf8', 0.95, 'left', 0);
+  drawBadge('💳 계산대', 265, 82);
+  drawBadge('⬅️ 출구', 34, 130);
+ } else if(loc === '취미상점'){
+  ctx.fillStyle = '#fdf4ff';
+  ctx.fillRect(0, 0, 320, 220);
+  drawBadge('🎨 취미상점 & 건프라 공방', 160, 16);
+  
+  const shelfIcons = [
+   {label:'올인원', bg:'#e0f2fe', fg:'#0284c7'},
+   {label:'미술용품', bg:'#fef3c7', fg:'#d97706'},
+   {label:'색종이', bg:'#f1f5f9', fg:'#475569'},
+   {label:'모눈종이', bg:'#ffedd5', fg:'#ea580c'},
+   {label:'SD', bg:'#dcfce7', fg:'#16a34a'},
+   {label:'HG', bg:'#dbeafe', fg:'#2563eb'},
+   {label:'RG', bg:'#fae8ff', fg:'#c026d3'},
+   {label:'MG', bg:'#fef08a', fg:'#ca8a04'},
+   {label:'PG', bg:'#fee2e2', fg:'#dc2626'}
+  ];
+  for(let r=0; r<3; r++){
+   const sy = 56 + r*40;
+   ctx.fillStyle = '#6d28d9';
+   ctx.fillRect(22, sy, 160, 34);
+   for(let c=0; c<3; c++){
+    const idx = r*3 + c;
+    const bx = 27 + c*52;
+    const by = sy + 4;
+    const info = shelfIcons[idx];
+    ctx.fillStyle = info.bg;
+    ctx.fillRect(bx, by, 44, 26);
+    ctx.strokeStyle = info.fg;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(bx, by, 44, 26);
+    
+    // 아이콘 그리기
+    if(idx === 0) { // 공구 세트
+     ctx.fillStyle = '#3b82f6'; ctx.fillRect(bx+8, by+8, 12, 12); 
+    } else if (idx === 1) { // 미술용품
+     ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(bx+14, by+14, 6, 0, Math.PI*2); ctx.fill();
+    } else if (idx === 2) { // 색종이
+     ctx.fillStyle = '#ef4444'; ctx.fillRect(bx+8, by+8, 10, 10);
+    } else if (idx === 3) { // 모눈종이
+     ctx.strokeStyle = '#94a3b8'; ctx.strokeRect(bx+8, by+8, 10, 10);
+    } else { // 건프라 박스
+     ctx.fillStyle = info.fg;
+     ctx.fillRect(bx+7, by+5, 12, 16);
+     ctx.fillStyle = '#ffffff';
+     ctx.fillRect(bx+10, by+8, 6, 5);
+     ctx.fillStyle = '#ef4444';
+     ctx.fillRect(bx+10, by+14, 6, 4);
+    }
+    
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 8.5px "Malgun Gothic",sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(info.label, bx + 41, by + 15);
+   }
+  }
+  drawBadge('📦 건프라·공구 매대', 102, 46);
+  
+  // 중앙 계산대
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(190, 92, 48, 66);
+  drawPerson(214, 116, '#1e293b', '#f472b6', 0.9, 'down', 0);
+  drawBadge('💳 계산대', 214, 84);
+  
+  // 오른쪽 공방 작업대 (커팅 매트 색상 추가)
+  ctx.fillStyle = '#14532d'; // 초록 커팅 매트 색상
+  ctx.fillRect(248, 86, 58, 78);
+  ctx.strokeStyle = '#bbf7d0'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(252, 90, 50, 70);
+  // 작업대 위 물감들
+  ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(260, 100, 3, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.arc(270, 100, 3, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(265, 110, 3, 0, Math.PI*2); ctx.fill();
+  
+  drawBadge('🛠️ 공방 작업대', 277, 78);
+  drawBadge('⬇️ 거리로', 160, 206);
+ } else if(loc === '수영장'){
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 0, 320, 220);
+  ctx.fillStyle = '#0ea5e9';
+  ctx.fillRect(28, 72, 264, 118);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  for(let ly=102; ly<=162; ly+=30){
+   ctx.beginPath(); ctx.moveTo(28, ly); ctx.lineTo(292, ly); ctx.stroke();
+  }
+  drawBadge('🏊 실내 수영장 (물 영역 전용)', 160, 24);
+  drawBadge('⬇️ 출구', 160, 206);
+ } else if(loc === '국제공항' || loc === '크루즈 항구'){
+  ctx.fillStyle = loc === '국제공항' ? '#38bdf8' : '#0284c7';
+  ctx.fillRect(0, 0, 320, 220);
+  
+  if (loc === '국제공항') {
+    // 밖으로 날아다니는 비행기 애니메이션
+    const planeX = ((Date.now() / 20) % 700) - 150;
+    
+    ctx.fillStyle = '#ffffff'; // 비행기 몸체
+    ctx.beginPath(); ctx.moveTo(planeX, 50); ctx.lineTo(planeX+80, 50); ctx.lineTo(planeX+95, 70); ctx.lineTo(planeX, 70); ctx.fill();
+    ctx.fillStyle = '#3b82f6'; ctx.fillRect(planeX+5, 30, 20, 20); // 꼬리날개
+    ctx.fillStyle = '#94a3b8'; ctx.fillRect(planeX+55, 60, 15, 8); // 옆 날개
+
+    // 공항 대형 창문 (비행기 위에 덮어 그리기)
+    ctx.fillStyle = '#64748b';
+    for(let i=0; i<=320; i+=64){ ctx.fillRect(i, 0, 8, 120); } // 세로 창틀
+    ctx.fillRect(0, 110, 320, 10); // 가로 창틀(하단)
+
+    // 바닥
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(0, 120, 320, 100);
+  } else {
+    // 항구 배 그림
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(100, 60, 120, 40);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(140, 40, 20, 20);
+    ctx.fillRect(170, 40, 20, 20);
+    
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(0, 120, 320, 100);
+  }
+
+  // 출구 매트
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(136, 198, 48, 18);
+
+  drawBadge(loc === '국제공항' ? '✈️ 국제공항 출국장' : '🛳️ 크루즈 여객 터미널', 160, 26);
+  drawBadge('⬇️ 메인스트리트', 160, 206);
+ } else {
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(0, 0, 320, 220);
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(70, 42, 180, 46);
+  drawBadge(`📖 ${loc} 강의실`, 160, 24);
+  drawBadge('⬇️ 거리로 나오기', 160, 206);
+ }
+
+ // 캐릭터 렌더링 (10세 미만일 때 모든 야외·상점에서 부모님 동행, 호수공원 다리 위 일렬 정렬)
+ if(loc !== '집' && game.age < 10){
+  const onVertBridge = (loc === '호수공원' && game.charX >= 140 && game.charX <= 180);
+  if(onVertBridge){
+   drawPerson(game.charX, game.charY - 16, '#1e293b', '#f43f5e', 1.0, game.dir, game.walkFrame);
+   if(game.age <= 5) drawStroller(game.charX, game.charY, game.dir, game.hairColor);
+   else drawPerson(game.charX, game.charY, game.hairColor, game.shirtColor, charScale, game.dir, game.walkFrame);
+   drawPerson(game.charX, game.charY + 16, '#1e293b', '#2563eb', 1.0, game.dir, game.walkFrame);
+  } else {
+   drawPerson(game.charX - 15, game.charY, '#1e293b', '#f43f5e', 1.0, game.dir, game.walkFrame);
+   if(game.age <= 5) drawStroller(game.charX, game.charY, game.dir, game.hairColor);
+   else drawPerson(game.charX, game.charY, game.hairColor, game.shirtColor, charScale, game.dir, game.walkFrame);
+   drawPerson(game.charX + 15, game.charY, '#1e293b', '#2563eb', 1.0, game.dir, game.walkFrame);
+  }
+ } else {
+  drawPerson(game.charX, game.charY, game.hairColor, game.shirtColor, charScale, game.dir, game.walkFrame);
+ }
+
+ // 파티클 이펙트
+ for(let i=particles.length-1; i>=0; i--){
+  const p = particles[i];
+  p.x += p.vx;
+  p.y += p.vy;
+  p.life--;
+  ctx.fillStyle = p.color;
+  ctx.fillRect(p.x, p.y, 3, 3);
+  if(p.life <= 0) particles.splice(i, 1);
+ }
+}
+
+function gameLoop(){
+ renderWorld();
+ requestAnimationFrame(gameLoop);
+}
+
+window.onload = function(){
+ updateUI();
+ renderRightPanel();
+ gameLoop();
+};
+</script>
+</body>
+</html>
